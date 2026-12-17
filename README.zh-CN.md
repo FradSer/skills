@@ -6,13 +6,13 @@
 
 面向多种 agent 运行环境的技能集合，包含专项工作流与领域知识。
 
-以下发布目录包含 18 个技能；仓库内部的
+以下发布目录包含 19 个技能；仓库内部的
 [skill-creator](.agents/skills/skill-creator/SKILL.md) 用于编写和验证技能。
 
 ## Codex 中的触发方式
 
-`commit`、`design-engineering`、`lark`、`marketing` 和 `swiftui` 允许根据任务自动匹配，其他技能需要明确点名，例如
-`$create-pr`。在 Codex CLI 和 IDE 中使用 `$` 或 `/skills` 选择技能，在桌面应用中使用 `@`。
+`design-engineering`、`lark`、`marketing` 和 `swiftui` 允许根据任务自动匹配，其他技能需要明确点名，例如
+`$assess-impact`。在 Codex CLI 和 IDE 中使用 `$` 或 `/skills` 选择技能，在桌面应用中使用 `@`。
 
 每个技能通过 `agents/openai.yaml` 声明触发策略；安装或建立软链接时应保留这个目录。
 原有的 `disable-model-invocation` frontmatter 是其他运行时的独立元数据。
@@ -20,40 +20,36 @@
 
 ## 可用技能
 
-### [commit](skills/commit/)
+7 个按需调用的技能改编自 Lauren Tan 的 [pstack](https://github.com/cursor/plugins/tree/21fd23b108e61ccfbc99f48a07a3168dbec8e052/pstack)（MIT）。
+内部 skill-creator 包含[配对评估](.agents/skills/skill-creator/references/evaluation.md)，
+SwiftUI 包含适用于 E2E 截图的[视觉一致性检查](skills/swiftui/references/visual-parity.md)。
+请在本仓库根目录执行下列安装命令。
 
-使用标准 git 创建规范、原子的 Conventional Commit。当用户要求 "commit"、"git commit" 或提交已暂存/未暂存的更改时使用。
+### [add-guardrails](skills/add-guardrails/)
+
+把智能体反复犯的错误变成可执行的约束，用历史失败用例回归验证。
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill commit
+pnpm dlx skills add . --skill add-guardrails
 ```
 
-### [commit-and-push](skills/commit-and-push/)
+### [assess-impact](skills/assess-impact/)
 
-创建 Conventional Commit 并推送到远程仓库。当用户要求 "commit and push" 或 "push changes" 时使用。
+在改动前追踪受影响的调用方、接口和下游行为，据此选择验证项。
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill commit-and-push
+pnpm dlx skills add . --skill assess-impact
 ```
 
-### [create-issues](skills/create-issues/)
+### [audit-benchmark](skills/audit-benchmark/)
 
-起草或创建 GitHub issue，包含复现步骤或验收条件，并遵循仓库模板和现有标签。
-
-**安装命令：**
-```bash
-npx skills add https://github.com/FradSer/skills --skill create-issues
-```
-
-### [create-pr](skills/create-pr/)
-
-完成相关仓库检查后创建 GitHub PR，随后单次交接给 `review-pr`，在授权范围内监控 CI 和处理反馈。
+检查基准测试能否支撑性能结论，找出测量缺口。
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill create-pr
+pnpm dlx skills add . --skill audit-benchmark
 ```
 
 ### [create-prd](skills/create-prd/)
@@ -62,7 +58,7 @@ npx skills add https://github.com/FradSer/skills --skill create-pr
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill create-prd
+pnpm dlx skills add . --skill create-prd
 ```
 
 ### [design-engineering](skills/design-engineering/)
@@ -71,16 +67,7 @@ npx skills add https://github.com/FradSer/skills --skill create-prd
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill design-engineering
-```
-
-### [gitflow](skills/gitflow/)
-
-在已配置 Git-flow 的仓库中启动或完成 feature、hotfix 和 release 分支，包含 changelog 和版本处理，支持仅在本地执行。
-
-**安装命令：**
-```bash
-npx skills add https://github.com/FradSer/skills --skill gitflow
+pnpm dlx skills add . --skill design-engineering
 ```
 
 ### [lark](skills/lark/)
@@ -89,7 +76,7 @@ npx skills add https://github.com/FradSer/skills --skill gitflow
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill lark
+pnpm dlx skills add . --skill lark
 ```
 
 ### [loop](skills/loop/)
@@ -98,7 +85,7 @@ npx skills add https://github.com/FradSer/skills --skill lark
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill loop
+pnpm dlx skills add . --skill loop
 ```
 
 ### [marketing](skills/marketing/)
@@ -107,7 +94,7 @@ npx skills add https://github.com/FradSer/skills --skill loop
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill marketing
+pnpm dlx skills add . --skill marketing
 ```
 
 ### [missav](skills/missav/)
@@ -116,7 +103,7 @@ npx skills add https://github.com/FradSer/skills --skill marketing
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill missav
+pnpm dlx skills add . --skill missav
 ```
 
 ### [patent-architect](skills/patent-architect/)
@@ -125,25 +112,25 @@ npx skills add https://github.com/FradSer/skills --skill missav
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill patent-architect
+pnpm dlx skills add . --skill patent-architect
 ```
 
-### [resolve-issues](skills/resolve-issues/)
+### [resume-task](skills/resume-task/)
 
-通过验收场景和回归检查实现 GitHub issue，按需使用 worktree 隔离；用户要求发布时交接给 `create-pr`。
+接手中断任务时核实进度、执行权和未完成事项，再继续工作。
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill resolve-issues
+pnpm dlx skills add . --skill resume-task
 ```
 
-### [review-pr](skills/review-pr/)
+### [statechart](skills/statechart/)
 
-审查 PR 改动、监控 CI 和反馈，并在请求范围内应用已验证的修复；合并和清理需要明确授权。
+检查 TLA+ 模型或 Lean 证明，用 Mermaid 展示结果。
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill review-pr
+pnpm dlx skills add . --skill statechart
 ```
 
 ### [storm](skills/storm/)
@@ -152,7 +139,7 @@ npx skills add https://github.com/FradSer/skills --skill review-pr
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill storm
+pnpm dlx skills add . --skill storm
 ```
 
 ### [swiftui](skills/swiftui/)
@@ -161,7 +148,34 @@ npx skills add https://github.com/FradSer/skills --skill storm
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill swiftui
+pnpm dlx skills add . --skill swiftui
+```
+
+### [sync-formal-model](skills/sync-formal-model/)
+
+核对形式化模型和证明流程是否仍与实现一致。
+
+**安装命令：**
+```bash
+pnpm dlx skills add . --skill sync-formal-model
+```
+
+### [sync-plan](skills/sync-plan/)
+
+在支线与主对话之间核对已确认的方案、分歧和验收条件。单独调用 `$sync-plan` 只对比和起草。可指定「从主对话拉取最新方案」或「把已确认的改动发给主对话」。接手执行时使用 `$resume-task`。
+
+**安装命令：**
+```bash
+pnpm dlx skills add . --skill sync-plan
+```
+
+### [trace-decision](skills/trace-decision/)
+
+只读查阅项目历史，还原设计决策并核对当时的约束今天是否依然成立。
+
+**安装命令：**
+```bash
+pnpm dlx skills add . --skill trace-decision
 ```
 
 ### [tropes](skills/tropes/)
@@ -170,7 +184,7 @@ npx skills add https://github.com/FradSer/skills --skill swiftui
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill tropes
+pnpm dlx skills add . --skill tropes
 ```
 
 ### [update-readme](skills/update-readme/)
@@ -179,7 +193,7 @@ npx skills add https://github.com/FradSer/skills --skill tropes
 
 **安装命令：**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill update-readme
+pnpm dlx skills add . --skill update-readme
 ```
 
 ## 添加新技能
@@ -191,12 +205,12 @@ npx skills add https://github.com/FradSer/skills --skill update-readme
 
 ## 验证
 
-运行仓库测试：`uv run --with pyyaml python -m unittest discover -s tests -v`。
+运行仓库测试：`uv run --with pyyaml --with "pillow>=10" python -m unittest discover -s tests -v`。
 默认测试使用临时仓库和模拟服务，不发布 issue 或 PR、不向托管远端推送，也不验证真实账号或设备。
 安装检查需按对应测试的说明显式开启。
 
 用户授权独立模型测试后，可使用 [Codex 任务评估器](tools/skill_eval/README.md)。
-它通过全新 CLI 会话调用全部 18 个源 skill，执行 23 个本地用例，保留原始调用与产物证据；
+它通过全新 CLI 会话调用全部 19 个源 skill，执行本地用例，保留原始调用与产物证据；
 外部服务使用 fixture。这些用例验证显式任务行为，不代表隐式触发准确率或真实账号集成已通过。
 
 使用简洁的触发描述，仅在任务需要时加载参考资料。修订技能时保留已有触发策略。

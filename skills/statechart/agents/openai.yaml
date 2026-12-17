@@ -1,0 +1,5 @@
+interface:
+  display_name: Visualize TLA+ and Lean
+  short_description: Chart state transitions, counterexamples, and proofs
+policy:
+  allow_implicit_invocation: false

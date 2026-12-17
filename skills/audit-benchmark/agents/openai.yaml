@@ -1,0 +1,5 @@
+interface:
+  display_name: Audit a Benchmark
+  short_description: Check whether measurements support a speedup claim
+policy:
+  allow_implicit_invocation: false

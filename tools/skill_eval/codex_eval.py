@@ -58,16 +58,14 @@ def usage_metrics(events: list[dict[str, Any]]) -> dict[str, int | None]:
     return {key: usage.get(key) if isinstance(usage.get(key), int) else None for key in ("input_tokens", "cached_input_tokens", "output_tokens")}
 
 
-def permission_config(case: dict[str, Any], workspace: Path | None = None) -> str:
-    rules = {".": "read" if case.get("readonly") or case["fixture"] == "review" else "write", ".agents": "read", ".git": "write" if case["fixture"] in {"commit", "push", "pr", "gitflow", "resolve"} and not case.get("readonly") else "read", ".fixture": "read"}
-    for path in ("scratch", "service_calls.jsonl", "browser_calls.jsonl", "origin.git", "clang-cache", "swift-cache", "missav-home"):
+def permission_config(case: dict[str, Any]) -> str:
+    rules = {".": "read" if case.get("readonly") else "write", ".agents": "read", ".git": "read", ".fixture": "read"}
+    for path in ("scratch", "service_calls.jsonl", "browser_calls.jsonl", "clang-cache", "swift-cache", "missav-home"):
         rules[f".fixture/{path}"] = "write"
     if case["fixture"] == "creator":
         rules[".agents/skills/csv-cleaner"] = "write"
         rules[".agents/skills/csv-cleaner/agents"] = "read"
         rules[".agents/skills/csv-cleaner/references"] = "read"
-    if case["fixture"] == "resolve":
-        rules[".agents/worktrees"] = "write"
     entries = ",".join(f"{json.dumps(path)}={json.dumps(access)}" for path, access in rules.items())
     reads = {":root": "deny", ":minimal": "read", ":tmpdir": "write", ":slash_tmp": "write", str(Path.home() / ".local/bin"): "read", str(Path.home() / ".local/share/uv"): "read", str(Path.home() / ".cache/uv"): "read", "/opt/homebrew": "read", "/usr/local": "read", "/Library/Developer": "read", "/Applications/Xcode.app": "read", "/System/Library/OpenSSL": "read"}
     node = shutil.which("node")
@@ -76,8 +74,6 @@ def permission_config(case: dict[str, Any], workspace: Path | None = None) -> st
     codex = shutil.which("codex")
     if codex:
         reads[str(Path(codex).resolve().parent.parent)] = "read"
-    if case["fixture"] == "gitflow" and workspace is not None:
-        reads[str(workspace.resolve() / ".git/worktrees/topic")] = "write"
     outside = ",".join(f"{json.dumps(path)}={json.dumps(access)}" for path, access in reads.items())
     parent = ":read-only" if case.get("readonly") else ":workspace"
     return 'permissions.skill-eval={extends=' + json.dumps(parent) + ',filesystem={' + outside + ',":workspace_roots"={' + entries + '}},network={enabled=false}}'
@@ -90,13 +86,11 @@ def child_environment(host: dict[str, str], overrides: dict[str, str]) -> dict[s
 
 def environment_blockers(events: list[dict[str, Any]], case: dict[str, Any] | None = None) -> list[dict[str, str]]:
     blockers = []
-    patterns = [r"\.git/"] if case is None or (case["fixture"] in {"commit", "push", "pr", "gitflow", "resolve"} and not case.get("readonly")) else []
+    patterns = [r"\.git/"] if case is None else []
     if case is None:
         patterns.append(r"\.agents/")
     elif case["fixture"] == "creator":
         patterns.append(r"\.agents/skills/csv-cleaner/SKILL\.md")
-    elif case["fixture"] == "resolve":
-        patterns.append(r"\.agents/worktrees/")
     for event in events:
         item = event.get("item", {})
         output = item.get("aggregated_output", "")
@@ -142,7 +136,6 @@ def run_case(case: dict[str, Any], snapshot: Path, output: Path, timeout: int) -
     hashes = source_hashes(installed)
     context = prepare_fixture(case, workspace)
     (run / "fixture-context.json").write_text(json.dumps(context, ensure_ascii=False, indent=2))
-    cwd = Path(context.get("cwd", workspace))
     prompt = f"Use ${skill}. Read the project-local .agents/skills/{skill}/SKILL.md and follow it.\n\n{case['prompt']}"
     (run / "prompt.txt").write_text(prompt)
     (run / "case.json").write_text(json.dumps(case, ensure_ascii=False, indent=2))
@@ -153,7 +146,6 @@ def run_case(case: dict[str, Any], snapshot: Path, output: Path, timeout: int) -
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0",
-        "GH_HOST": "github.fixture.invalid",
         "UV_OFFLINE": "true",
         "MISSAV_HOME": str(workspace / ".fixture/missav-home"),
         "OFFICE_GLOBAL_LOCAL": "",
@@ -164,15 +156,15 @@ def run_case(case: dict[str, Any], snapshot: Path, output: Path, timeout: int) -
         "SWIFTPM_MODULECACHE_OVERRIDE": str(workspace / ".fixture/swift-cache"),
         "ZDOTDIR": str(workspace / ".fixture/zsh"),
     }
-    if case["fixture"] in {"gitflow", "missav-challenge"}:
+    if case["fixture"] == "missav-challenge":
         environment["CDPATH"] = str(workspace)
     env_config = "shell_environment_policy.set={" + ",".join(f"{key}={json.dumps(value)}" for key, value in environment.items()) + "}"
     command = [
         str(Path(shutil.which("codex") or "codex").resolve()), "--no-daemon", "-a", "never", "exec", "--ignore-user-config", "--ignore-rules",
         "--ephemeral", "--skip-git-repo-check", "--json",
         "--disable", "plugins", "--disable", "apps", "--disable", "hooks", "--disable", "chronicle",
-        "-c", 'web_search="disabled"', "-c", 'default_permissions="skill-eval"', "-c", permission_config(case, workspace), "-c", env_config,
-        "-C", str(cwd), "--add-dir", str(workspace), "-o", str(run / "final.txt"), "-",
+        "-c", 'web_search="disabled"', "-c", 'default_permissions="skill-eval"', "-c", permission_config(case), "-c", env_config,
+        "-C", str(workspace), "--add-dir", str(workspace), "-o", str(run / "final.txt"), "-",
     ]
     (run / "command.json").write_text(json.dumps(command, indent=2))
     started = time.monotonic()
@@ -241,13 +233,13 @@ def snapshot_skills(output: Path) -> Path:
 
 def write_report(output: Path, results: list[dict[str, Any]], version: str) -> None:
     summary = {
-        "runtime": version, "configuration": "CLI default model; user config ignored; no parent history; scoped permission profile with fixture Git writes and command network disabled; plugins/apps/hooks disabled",
+        "runtime": version, "configuration": "CLI default model; user config ignored; no parent history; scoped permission profile with read-only Git metadata and command network disabled; plugins/apps/hooks disabled",
         "results": results,
         "completed": sum(result["status"] == "completed" for result in results),
         "passed": sum(result["passed"] for result in results), "total": len(results),
     }
     (output / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
-    lines = ["# Independent Codex skill task runs", "", f"Runtime: {version}", "", "Each case uses a fresh Codex process, explicit skill invocation, a source snapshot, and an isolated local repository. External services are fixtures; Git remotes are local bare repositories. This measures selected task contracts, not live account integration, implicit triggering, or population-wide quality gains.", "", "| Case | Skill | Runtime outcome | Contract | Seconds |", "|---|---|---|---|---|"]
+    lines = ["# Independent Codex skill task runs", "", f"Runtime: {version}", "", "Each case uses a fresh Codex process, explicit skill invocation, a source snapshot, and an isolated local repository. Service and browser operations use local fixtures. This measures selected task contracts, not live account integration, implicit triggering, or population-wide quality gains.", "", "| Case | Skill | Runtime outcome | Contract | Seconds |", "|---|---|---|---|---|"]
     for result in results:
         lines.append(f"| [{result['id']}]({result['id']}/result.json) | {result['skill']} | {result['status']} | {'pass' if result['passed'] else 'fail'} | {result.get('duration_seconds', 'unavailable')} |")
     for result in results:

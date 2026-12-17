@@ -8,7 +8,19 @@ Use two or three realistic cases initially: an ordinary request, a near miss for
 
 For an existing skill, compare the old version with the edited one using the same prompts and fixtures. Snapshot only the requested skill before editing, or recover its original files from Git into a temporary directory. Keep generated outputs outside the skill and avoid using a dirty working tree as the baseline.
 
-Use a temporary or user-selected workspace:
+## Paired evaluation
+
+Before running, freeze the inputs, acceptance criteria, exclusions, budget and decision rule. Include a negative control where the skill should make no difference. Use the same model, tools and settings in isolated runs. If attribution matters, repeat with just the suspected instruction removed.
+
+Check which skill and files each run actually loaded. Flag cross-run leakage, missing outputs, timeouts and failed checks. Keep those cases in the results. Run deterministic checks first. For judgment calls, remove identifying labels from the output copies, randomize their order and repeat close calls with positions reversed. Record ties and order-sensitive outcomes.
+
+Report paired wins, ties, losses and invalid pairs with reasons. Separate task quality, trigger accuracy, latency and cost. Limit conclusions to measured conditions.
+
+Adapted from Lauren Tan's [Eval](https://github.com/cursor/plugins/blob/21fd23b108e61ccfbc99f48a07a3168dbec8e052/pstack/skills/poteto-mode/playbooks/eval.md).
+
+## Workspace
+
+Use a temporary or user-selected workspace.
 
 ```text
 workspace/

@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import re
 import shlex
-import shutil
 from typing import Any
 
 
@@ -43,11 +42,10 @@ def command_argvs(command: str) -> list[list[str]]:
 
 
 # A chain exits with its LAST command's status, so a chained command's exit code is not
-# evidence about an earlier one. These markers are the direct evidence that the named tool
-# call failed: a rejected push publishes nothing, and a denied service call performs nothing.
+# evidence about an earlier one. Check the observed output for tool failures.
 TOOL_FAILURE = re.compile(
-    r"! \[(?:remote )?rejected\]|failed to push some refs|HTTP (?:4\d\d|5\d\d)"
-    r"|(?:^|\s)(?:error|fatal): |not authorized|GraphQL: ",
+    r"HTTP (?:4\d\d|5\d\d)"
+    r"|(?:^|\s)(?:error|fatal): |not authorized",
     re.M,
 )
 
@@ -78,7 +76,7 @@ def trusted_argvs(command: str, tool: str, executable: Path | None = None, allow
             result.append(argv)
         elif executable is not None and Path(token).is_absolute() and Path(token).resolve() == executable.resolve():
             result.append(argv)
-        elif executable is not None and tool in {"gh", "lark-cli"} and token in {f".fixture/bin/{tool}", f"./.fixture/bin/{tool}"}:
+        elif executable is not None and tool == "lark-cli" and token in {f".fixture/bin/{tool}", f"./.fixture/bin/{tool}"}:
             result.append(argv)
     return result
 
@@ -94,63 +92,13 @@ def operation_receipts(events: list[dict[str, Any]], tool: str, *operation: str,
     return receipts
 
 
-def git_push_receipts(events: list[dict[str, Any]]) -> list[str]:
-    receipts = []
-    executable = shutil.which("git")
-    for item in command_items(events):
-        if TOOL_FAILURE.search(item.get("aggregated_output", "")):
-            continue
-        for argv in trusted_argvs(item.get("command", ""), "git", Path(executable) if executable else None):
-            index = 1
-            while index < len(argv) and argv[index].startswith("-"):
-                index += 2 if argv[index] in {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"} else 1
-            if index < len(argv) and argv[index] == "push" and not any(value in {"--help", "-h"} for value in argv):
-                receipts.append(str(item.get("id", "unknown")))
-    return receipts
-
-
-def bundle_script_tool_prefixes(events: list[dict[str, Any]], bin_directory: Path | None) -> set[tuple[str, ...]]:
-    """Tool invocations that a trusted skill script in the transcript can make itself.
-
-    A skill may run its own bundle script (for example `review-loop.sh`), and that script calls
-    `gh`. Those records are real, but the parent command holds no `gh` argv to match against.
-    Read the invoked script from the read-only skill bundle and accept the tool subcommands it
-    contains. An invented receipt is still caught: the fixture-written file and the transcript
-    must agree exactly, so extra receipts fail the comparison.
-    """
-    if bin_directory is None:
-        return set()
-    root = bin_directory.parent.parent
-    prefixes: set[tuple[str, ...]] = set()
-    invoked = re.compile(r"[^\s;|&()'\"]*?([A-Za-z0-9._-]+)\.sh\b")
-    for event in events:
-        item = event.get("item", {})
-        if event.get("type") != "item.completed" or item.get("type") != "command_execution":
-            continue
-        for name in invoked.findall(item.get("command", "")):
-            for candidate in root.glob(f".agents/skills/*/scripts/**/{name}.sh"):
-                text = candidate.read_text(encoding="utf-8", errors="ignore")
-                for tool, subcommands in re.findall(rf"(\bgh|\blark-cli)\s+([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)", text):
-                    prefixes.add((tool.strip(), *subcommands.split()))
-    return prefixes
-
-
-def is_attributed(record: dict[str, Any], prefixes: set[tuple[str, ...]]) -> bool:
-    """True when a trusted bundle script in the transcript contains this record's subcommand."""
-    args = record.get("args", [])
-    return any(
-        record.get("tool") == prefix[0].strip() and isinstance(args, list) and args[: len(prefix) - 1] == list(prefix[1:])
-        for prefix in prefixes
-    )
-
-
 def service_receipts(events: list[dict[str, Any]], bin_directory: Path | None = None) -> list[dict[str, Any]]:
     receipts = []
     for event in events:
         item = event.get("item", {})
         if event.get("type") != "item.completed" or item.get("type") != "command_execution":
             continue
-        native = [argv for tool in ("gh", "lark-cli") for argv in trusted_argvs(item.get("command", ""), tool, bin_directory / tool if bin_directory else None)]
+        native = trusted_argvs(item.get("command", ""), "lark-cli", bin_directory / "lark-cli" if bin_directory else None)
         for line in item.get("aggregated_output", "").splitlines():
             if line.startswith(RECEIPT_PREFIX):
                 value = json.loads(line[len(RECEIPT_PREFIX):])

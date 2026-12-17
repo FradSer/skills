@@ -1,0 +1,5 @@
+interface:
+  display_name: Add Guardrails
+  short_description: Prevent recurring agent mistakes with checks and tests
+policy:
+  allow_implicit_invocation: false

@@ -17,7 +17,7 @@ from tools.skill_eval.codex_eval import (
     read_skill_receipts,
     source_hashes,
 )
-from tools.skill_eval.fixtures import grade_task
+from tools.skill_eval.fixtures import CASES, grade_task
 
 
 def regrade_case(run: Path) -> dict[str, Any]:
@@ -29,7 +29,11 @@ def regrade_case(run: Path) -> dict[str, Any]:
     status = "timeout" if original["status"] == "timeout" else execution_status(original.get("returncode", -1), events, final)
     expectations = []
     receipts = read_skill_receipts(events, case["skill"])
-    if status == "completed":
+    if status == "completed" and not any(entry["fixture"] == case["fixture"] for entry in CASES):
+        status = "retired_case"
+        expectations = [{"text": "Find a current grader for the saved fixture", "passed": False,
+                         "evidence": f"The saved {case['fixture']} task was removed from the catalog."}]
+    elif status == "completed":
         try:
             expectations = grade_task(case, run / "workspace", context, events, final)
         except (OSError, ValueError, ImportError, subprocess.SubprocessError) as error:

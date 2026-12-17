@@ -6,14 +6,13 @@
 
 A collection of agent skills: specialized workflows and domain knowledge that can be used across agent runtimes.
 
-The distributable catalog below contains 18 skills. The repository's internal
+The distributable catalog below contains 19 skills. The repository's internal
 [skill-creator](.agents/skills/skill-creator/SKILL.md) supports authoring and validation.
 
 ## Invocation in Codex
 
-`commit`, `design-engineering`, `lark`, `marketing`, and `swiftui` allow automatic matching to a
-task. The other
-skills require an explicit mention, such as `$create-pr`. Select a skill with
+`design-engineering`, `lark`, `marketing`, and `swiftui` allow automatic matching to a
+task. The other skills require an explicit mention, such as `$assess-impact`. Select a skill with
 `$` or `/skills` in Codex CLI and the IDE, or with `@` in the desktop app.
 
 Each skill declares this policy in `agents/openai.yaml`; keep that directory
@@ -23,40 +22,36 @@ updated invocation policy is not reflected in a new session.
 
 ## Available Skills
 
-### [commit](skills/commit/)
+Seven on-demand skills adapt [pstack](https://github.com/cursor/plugins/tree/21fd23b108e61ccfbc99f48a07a3168dbec8e052/pstack) by Lauren Tan (MIT).
+The internal skill creator includes [paired evaluations](.agents/skills/skill-creator/references/evaluation.md).
+SwiftUI includes a [visual parity check](skills/swiftui/references/visual-parity.md) for E2E screenshots.
+Run the installation commands from this repository's root.
 
-Creates clean, conventional git commits using standard git. Use when the user asks to "commit", "git commit", or wants to commit staged or unstaged changes.
+### [add-guardrails](skills/add-guardrails/)
+
+Turn recurring agent mistakes into enforceable checks and verify them against prior failures.
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill commit
+pnpm dlx skills add . --skill add-guardrails
 ```
 
-### [commit-and-push](skills/commit-and-push/)
+### [assess-impact](skills/assess-impact/)
 
-Creates conventional git commits and pushes them to the remote repository. Use when the user asks to "commit and push" or "push changes".
+Trace affected callers, contracts and downstream behavior before a change. Select checks for the risks found.
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill commit-and-push
+pnpm dlx skills add . --skill assess-impact
 ```
 
-### [create-issues](skills/create-issues/)
+### [audit-benchmark](skills/audit-benchmark/)
 
-Drafts or creates GitHub issues with reproduction steps or acceptance criteria, following repository templates and existing labels.
-
-**Installation:**
-```bash
-npx skills add https://github.com/FradSer/skills --skill create-issues
-```
-
-### [create-pr](skills/create-pr/)
-
-Creates GitHub pull requests after relevant repository checks, then hands off once to `review-pr` for CI and feedback within the authorized scope.
+Check whether a benchmark supports a performance claim and identify measurement gaps.
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill create-pr
+pnpm dlx skills add . --skill audit-benchmark
 ```
 
 ### [create-prd](skills/create-prd/)
@@ -65,7 +60,7 @@ Creates or revises PRDs while preserving supplied requirements and formats. Supp
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill create-prd
+pnpm dlx skills add . --skill create-prd
 ```
 
 ### [design-engineering](skills/design-engineering/)
@@ -74,16 +69,7 @@ Designs, builds, polishes, and reviews product interfaces with coherent visual t
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill design-engineering
-```
-
-### [gitflow](skills/gitflow/)
-
-Starts or finishes feature, hotfix, and release branches in repositories configured for Git-flow. Includes changelog and version handling, with local-only execution available.
-
-**Installation:**
-```bash
-npx skills add https://github.com/FradSer/skills --skill gitflow
+pnpm dlx skills add . --skill design-engineering
 ```
 
 ### [lark](skills/lark/)
@@ -92,7 +78,7 @@ Routes Lark/Feishu requests through `lark-cli` and loads the relevant embedded d
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill lark
+pnpm dlx skills add . --skill lark
 ```
 
 ### [loop](skills/loop/)
@@ -101,7 +87,7 @@ Repeats a prompt or skill on a fixed or variable interval using the host's suppo
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill loop
+pnpm dlx skills add . --skill loop
 ```
 
 ### [marketing](skills/marketing/)
@@ -110,7 +96,7 @@ Routes marketing requests to 50 bundled workflows for positioning, copy, SEO and
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill marketing
+pnpm dlx skills add . --skill marketing
 ```
 
 ### [missav](skills/missav/)
@@ -119,7 +105,7 @@ Browses missav.ws listings with agent-browser, extracts listing and detail data,
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill missav
+pnpm dlx skills add . --skill missav
 ```
 
 ### [patent-architect](skills/patent-architect/)
@@ -128,25 +114,25 @@ Researches prior art and drafts Chinese technical patent materials with traceabl
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill patent-architect
+pnpm dlx skills add . --skill patent-architect
 ```
 
-### [resolve-issues](skills/resolve-issues/)
+### [resume-task](skills/resume-task/)
 
-Implements tracked GitHub issues with acceptance scenarios, regression checks, and worktree isolation when needed. Hands off to `create-pr` when publication is requested.
+Reconcile a handoff with live progress and authority before resuming interrupted work.
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill resolve-issues
+pnpm dlx skills add . --skill resume-task
 ```
 
-### [review-pr](skills/review-pr/)
+### [statechart](skills/statechart/)
 
-Reviews PR changes, monitors CI and feedback, and applies verified fixes within the requested scope. Merge and cleanup require explicit authorization.
+Check TLA+ models or Lean proofs and visualize the results in Mermaid.
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill review-pr
+pnpm dlx skills add . --skill statechart
 ```
 
 ### [storm](skills/storm/)
@@ -155,7 +141,7 @@ Researches and writes source-grounded long articles through resumable research, 
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill storm
+pnpm dlx skills add . --skill storm
 ```
 
 ### [swiftui](skills/swiftui/)
@@ -164,7 +150,34 @@ Builds, refactors, and reviews SwiftUI for the project's deployment target. Cove
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill swiftui
+pnpm dlx skills add . --skill swiftui
+```
+
+### [sync-formal-model](skills/sync-formal-model/)
+
+Check whether formal models and proof workflows still match the implementation.
+
+**Installation:**
+```bash
+pnpm dlx skills add . --skill sync-formal-model
+```
+
+### [sync-plan](skills/sync-plan/)
+
+Reconcile the latest decisions between a side chat and the main conversation. Use `$sync-plan` to compare, pull an update or send a requested change. Use `$resume-task` when taking over execution.
+
+**Installation:**
+```bash
+pnpm dlx skills add . --skill sync-plan
+```
+
+### [trace-decision](skills/trace-decision/)
+
+Reconstruct a design decision from read-only project history and check whether its constraints still apply.
+
+**Installation:**
+```bash
+pnpm dlx skills add . --skill trace-decision
 ```
 
 ### [tropes](skills/tropes/)
@@ -173,7 +186,7 @@ Reviews writing for formulaic phrasing while preserving the author's facts, voic
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill tropes
+pnpm dlx skills add . --skill tropes
 ```
 
 ### [update-readme](skills/update-readme/)
@@ -182,7 +195,7 @@ Updates the requested README files from repository evidence while preserving exi
 
 **Installation:**
 ```bash
-npx skills add https://github.com/FradSer/skills --skill update-readme
+pnpm dlx skills add . --skill update-readme
 ```
 
 ## Adding a Skill
@@ -194,13 +207,13 @@ npx skills add https://github.com/FradSer/skills --skill update-readme
 
 ## Validation
 
-Run the repository suite with `uv run --with pyyaml python -m unittest discover -s tests -v`.
+Run the repository suite with `uv run --with pyyaml --with "pillow>=10" python -m unittest discover -s tests -v`.
 The default suite uses temporary repositories and mocked services; it does not publish
 issues or PRs, push to hosted remotes, or validate live accounts and devices. Installation
 checks require an explicit opt-in documented in the corresponding test.
 
 For authorized independent model testing, use the [Codex task runner](tools/skill_eval/README.md).
-It invokes all 18 source skills in fresh CLI sessions across 23 local cases,
+It invokes all 19 source skills in fresh CLI sessions on local cases,
 retains raw invocation and output evidence, and keeps external services in fixtures.
 These cases check explicit task behavior; they do not establish implicit trigger
 accuracy or live account integration.

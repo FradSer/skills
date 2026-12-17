@@ -1,0 +1,5 @@
+interface:
+  display_name: Sync Formal Models
+  short_description: Align models and proofs with the implementation
+policy:
+  allow_implicit_invocation: false

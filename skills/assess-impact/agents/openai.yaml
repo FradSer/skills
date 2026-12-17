@@ -1,0 +1,5 @@
+interface:
+  display_name: Assess Change Impact
+  short_description: Trace affected callers, contracts, and failure paths
+policy:
+  allow_implicit_invocation: false

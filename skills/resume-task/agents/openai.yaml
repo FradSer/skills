@@ -1,0 +1,5 @@
+interface:
+  display_name: Resume a Task
+  short_description: Check handoff evidence and resume interrupted work
+policy:
+  allow_implicit_invocation: false

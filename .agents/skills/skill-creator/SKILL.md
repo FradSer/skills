@@ -47,7 +47,7 @@ For complex, security-sensitive, concurrent, or public-contract changes, use an 
 
 For a substantial workflow or trigger revision, use realistic positive requests, near misses, and important failure conditions. Distinguish static/content checks, deterministic script tests, in-session forward tests, and real model/runtime measurements.
 
-Read [references/evaluation.md](references/evaluation.md) when running a comparative evaluation, trigger benchmark, or review viewer. It covers the artifact layout, baseline comparison, grading, optional Claude-specific helpers, and limits of interpretation. Read [references/schemas.md](references/schemas.md) only for the JSON format you are producing.
+Read [references/evaluation.md](references/evaluation.md) when running a paired or blinded evaluation, trigger benchmark, or review viewer. It covers the artifact layout, baseline comparison, grading, optional Claude-specific helpers, and limits of interpretation. Read [references/schemas.md](references/schemas.md) only for the JSON format you are producing.
 
 The specialist guides are conditional:
 

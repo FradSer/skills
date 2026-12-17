@@ -1,0 +1,5 @@
+interface:
+  display_name: Trace a Design Decision
+  short_description: Find the original rationale and test its assumptions
+policy:
+  allow_implicit_invocation: false

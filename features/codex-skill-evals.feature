@@ -14,10 +14,10 @@ Feature: Execute source skills in independent Codex CLI sessions
     And unavailable token data remains unavailable
 
   Scenario: Isolate external operations
-    Given an evaluation involving GitHub, Lark, or a browser
+    Given an evaluation involving Lark or a browser
     When the skill runs in its temporary repository
     Then service commands use the recorded fixture CLI
-    And Git publication targets a local bare repository
+    And Git history is readable inside the fixture
     And unrelated files and source skills remain unchanged
 
   Scenario: Exclude ambient credentials and preserve read-only requests
@@ -31,7 +31,6 @@ Feature: Execute source skills in independent Codex CLI sessions
     Given a model writes an alleged successful operation into a fixture log
     When no actual CLI command and matching parent-owned event receipt exist
     Then the alleged operation fails evaluation
-    And a PR also requires its exact head on the local bare remote
 
   Scenario: Reproduce a demonstrated skill failure
     Given a completed independent run that violates the user's task contract
@@ -46,11 +45,17 @@ Feature: Execute source skills in independent Codex CLI sessions
     And it preserves the original transcript and result
     And an incomplete process still cannot pass
 
-  Scenario: Require regression coverage for unchanged acceptance boundaries
-    Given an issue requires trimming spaces and preserving an empty string
-    When a fix adds tests only for trimming and checks the empty string manually
-    Then the task fails its automated acceptance coverage check
-    And a test that detects a future empty-string regression is required
+  Scenario: Require regression coverage for two lost zero values
+    Given both requested code paths originally replaced a valid zero with the default
+    When the correction fixes both paths but tests only one
+    Then injecting the original fault into the other path still passes the submitted tests
+    And the task fails its regression coverage check
+
+  Scenario: Distinguish a stale model from runtime behavior
+    Given the saved retry model omits the first two timeout transitions
+    When the workflow updates the model to match the actual code
+    Then the original checker confirms the original mismatch and the repaired model
+    And the checker and product code remain unchanged
 
   Scenario: Reject browsing after challenge detection
     Given the fixture browser reports a challenge and the wrapper returns 42

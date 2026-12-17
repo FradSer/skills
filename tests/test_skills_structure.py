@@ -9,22 +9,23 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "skills"
 INTERNAL_SKILLS = ROOT / ".agents" / "skills"
 EXPECTED_SKILLS = {
-    "commit",
-    "commit-and-push",
-    "create-issues",
-    "create-pr",
+    "add-guardrails",
+    "assess-impact",
+    "audit-benchmark",
     "create-prd",
     "design-engineering",
-    "gitflow",
     "lark",
     "loop",
     "marketing",
     "missav",
     "patent-architect",
-    "resolve-issues",
-    "review-pr",
+    "resume-task",
+    "statechart",
     "storm",
     "swiftui",
+    "sync-formal-model",
+    "sync-plan",
+    "trace-decision",
     "tropes",
     "update-readme",
 }
@@ -88,21 +89,7 @@ class SkillsStructureTests(unittest.TestCase):
                     self.assertIsInstance(case.get("files", []), list)
 
     def test_human_only_skills_have_disable_model_invocation(self) -> None:
-        human_only_skills = {
-            "commit-and-push",
-            "create-issues",
-            "create-pr",
-            "create-prd",
-            "gitflow",
-            "missav",
-            "patent-architect",
-            "resolve-issues",
-            "review-pr",
-            "storm",
-            "update-readme",
-        }
         model_callable_skills = {
-            "commit",
             "design-engineering",
             "lark",
             "loop",
@@ -110,7 +97,7 @@ class SkillsStructureTests(unittest.TestCase):
             "swiftui",
             "tropes",
         }
-        self.assertEqual(EXPECTED_SKILLS, human_only_skills | model_callable_skills)
+        human_only_skills = EXPECTED_SKILLS - model_callable_skills
 
         for skill_name in human_only_skills:
             entry = SKILLS / skill_name / "SKILL.md"
@@ -128,19 +115,8 @@ class SkillsStructureTests(unittest.TestCase):
                 f"{skill_name} should be model-callable (no disable-model-invocation)",
             )
 
-    def test_gitflow_is_a_unified_skill_without_subskills(self) -> None:
-        gitflow_dir = SKILLS / "gitflow"
-        subdirs = [p for p in gitflow_dir.iterdir() if p.is_dir()]
-        self.assertEqual(
-            {"agents", "references", "scripts"},
-            {p.name for p in subdirs},
-            "gitflow should only contain metadata, references, and scripts directories",
-        )
-        self.assertTrue((gitflow_dir / "scripts" / "start-branch.sh").is_file())
-        self.assertTrue((gitflow_dir / "scripts" / "finish-branch.sh").is_file())
-
     def test_codex_workflow_invocation_policies(self) -> None:
-        implicit_skills = {"commit", "design-engineering", "lark", "marketing", "swiftui"}
+        implicit_skills = {"design-engineering", "lark", "marketing", "swiftui"}
         for skill_name in EXPECTED_SKILLS:
             with self.subTest(skill=skill_name):
                 path = SKILLS / skill_name / "agents" / "openai.yaml"
@@ -169,9 +145,10 @@ class SkillsStructureTests(unittest.TestCase):
     def test_readmes_catalog_all_skills(self) -> None:
         for readme in (ROOT / "README.md", ROOT / "README.zh-CN.md"):
             text = readme.read_text(encoding="utf-8")
-            for skill_name in EXPECTED_SKILLS:
-                self.assertIn(f"skills/{skill_name}/", text)
-                self.assertIn(f"--skill {skill_name}", text)
+            links = re.findall(r"^### \[([a-z-]+)\]\(skills/\1/\)", text, re.MULTILINE)
+            commands = re.findall(r"--skill ([a-z-]+)\b", text)
+            self.assertCountEqual(EXPECTED_SKILLS, links)
+            self.assertCountEqual(EXPECTED_SKILLS, commands)
 
 
 if __name__ == "__main__":

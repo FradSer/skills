@@ -27,6 +27,7 @@ Read the focused reference before acting:
 
 | Request | Read |
 | --- | --- |
+| Compare a rendered UI with a reference, reproduce visual differences or verify E2E screenshots | [references/visual-parity.md](references/visual-parity.md) |
 | Add, migrate, diagnose, or review Liquid Glass | [references/liquid-glass.md](references/liquid-glass.md) |
 | Implement or review SwiftUI architecture, state, views, navigation, accessibility, performance, concurrency, tests, or pure Swift style | [references/twostraws.md](references/twostraws.md) (authoritative full rules) |
 | State management and `@Observable` data flow | [references/state-management.md](references/state-management.md) |

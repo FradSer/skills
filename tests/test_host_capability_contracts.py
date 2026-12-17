@@ -1,8 +1,6 @@
 """Every skill may rely on a host capability only after discovery, with a stated fallback.
 
-Regression origin: `review-pr` instructed the agent to poll with `monitor_start`. No host
-exposed that tool, so the watch dead-ended after one poll, while the suite stayed green on a
-string match in the document. The defect class is wider than one tool name:
+Check these failure modes across all installed hosts.
 
 - a named host tool the runtime does not have;
 - a worker-spawn step with no sequential fallback;
@@ -57,16 +55,8 @@ SCANNED_SUFFIXES = frozenset({".md", ".sh", ".py", ".yaml", ".js", ".ts"})
 # (document, required discovery markers, required fallback markers): every marker must appear
 # once whitespace is normalized.
 HOST_CAPABILITY_DEPENDENCIES = (
-    ("skills/review-pr/SKILL.md", ("Discover the host's continuation facility",),
-     ("bounded current-turn poll", "report the latest result and the monitoring limit")),
-    ("skills/review-pr/references/runbook.md", ("Discover how this host",),
-     ("ongoing monitoring could not be established",)),
-    ("skills/review-pr/references/review-loop.md", ("Discover how this host",),
-     ("observable, bounded polls", "shared the main context")),
-    ("skills/create-pr/SKILL.md", (), ("host continuation facility",)),
-    ("skills/create-pr/references/review-pr-handoff.md", (), ("host continuation facility",)),
-    ("skills/create-pr/references/runbook.md", (), ("ongoing monitoring could not be established",)),
-    ("skills/review-pr/references/closeout.md", (), ("shared the main context", "without hooks")),
+    ("skills/sync-plan/SKILL.md", ("Discover the host's thread lookup",),
+     ("If messaging is unavailable", "draft marked unsent", "If reading is unavailable")),
     ("skills/loop/SKILL.md", ("Discover the host's scheduling capabilities",),
      ("report that the host cannot run this loop",)),
     ("skills/design-engineering/references/emil/improve-animations/overview.md", (),

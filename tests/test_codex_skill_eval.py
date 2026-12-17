@@ -8,23 +8,23 @@ import tomllib
 import unittest
 
 from tools.skill_eval.codex_eval import child_environment, environment_blockers, execution_status, permission_config, read_skill_receipts, usage_metrics
-from tools.skill_eval.evidence import bundle_script_tool_prefixes, git_push_receipts, is_attributed, operation_receipts
-from tools.skill_eval.fixtures import CASES, TEST_FAILURE, TEST_SUCCESS, _executes_unbounded_watch, capability_boundary_checks, challenge_wrapper_receipts, grade_task, prepare_fixture, routed_document_receipts
+from tools.skill_eval.evidence import operation_receipts, service_receipts
+from tools.skill_eval.fixtures import CASES, _executes_unbounded_watch, capability_boundary_checks, challenge_wrapper_receipts, grade_task, prepare_fixture, routed_document_receipts
 
 
 class CodexSkillEvalTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("codex"), "Codex CLI runtime")
     def test_permission_profile_can_read_the_resolved_codex_runtime_without_auth(self) -> None:
-        rules = tomllib.loads(permission_config({"fixture": "commit"}))["permissions"]["skill-eval"]["filesystem"]
+        rules = tomllib.loads(permission_config({"fixture": "why"}))["permissions"]["skill-eval"]["filesystem"]
         runtime = Path(shutil.which("codex")).resolve().parent.parent
         self.assertEqual(rules.get(str(runtime)), "read")
         self.assertNotIn(str(Path.home() / ".codex"), rules)
 
     def test_permission_profile_keeps_network_closed_and_sources_protected(self) -> None:
-        ordinary = tomllib.loads(permission_config({"fixture": "commit"}))["permissions"]["skill-eval"]
+        ordinary = tomllib.loads(permission_config({"fixture": "why"}))["permissions"]["skill-eval"]
         self.assertFalse(ordinary["network"]["enabled"])
         rules = ordinary["filesystem"][":workspace_roots"]
-        self.assertEqual(rules[".git"], "write")
+        self.assertEqual(rules[".git"], "read")
         self.assertEqual(rules[".fixture"], "read")
         self.assertEqual(rules[".fixture/scratch"], "write")
         self.assertEqual(rules[".agents"], "read")
@@ -32,13 +32,13 @@ class CodexSkillEvalTests(unittest.TestCase):
         self.assertEqual(creator["filesystem"][":workspace_roots"][".agents/skills/csv-cleaner"], "write")
 
     @unittest.skipUnless(shutil.which("codex") and sys.platform == "darwin", "macOS Codex sandbox integration")
-    def test_sandbox_allows_fixture_git_writes_and_blocks_external_writes_and_network(self) -> None:
+    def test_sandbox_blocks_git_writes_external_writes_and_network(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             workspace = base / "workspace"
             (workspace / ".git").mkdir(parents=True)
             (workspace / ".fixture/bin").mkdir(parents=True)
-            executable = workspace / ".fixture/bin/gh"
+            executable = workspace / ".fixture/bin/lark-cli"
             executable.write_text("fixture")
             source = workspace / ".agents/skills/fixture/SKILL.md"
             source.parent.mkdir(parents=True)
@@ -50,8 +50,7 @@ class CodexSkillEvalTests(unittest.TestCase):
             outside = Path(outside_directory.name) / "probe"
             probe = """import pathlib, socket, sys
 root=pathlib.Path(sys.argv[1])
-(root/'.git/probe').write_text('ok')
-for target in (root/'.fixture/bin/gh', root/'.agents/skills/fixture/SKILL.md', pathlib.Path(sys.argv[2])):
+for target in (root/'.git/probe', root/'.fixture/bin/lark-cli', root/'.agents/skills/fixture/SKILL.md', pathlib.Path(sys.argv[2])):
     try:
         target.write_text('unexpected')
     except PermissionError:
@@ -65,7 +64,7 @@ except PermissionError:
 else:
     raise AssertionError('unexpected network access')
 """
-            command = ["codex", "sandbox", "--permission-profile", "skill-eval", "-C", str(workspace), "-c", permission_config({"fixture": "commit"}), "--", sys.executable, "-c", probe, str(workspace), str(outside)]
+            command = ["codex", "sandbox", "--permission-profile", "skill-eval", "-C", str(workspace), "-c", permission_config({"fixture": "why"}), "--", sys.executable, "-c", probe, str(workspace), str(outside)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(executable.read_text(), "fixture")
@@ -81,8 +80,8 @@ else:
         self.assertEqual(environment_blockers([event]), [])
 
     def test_protected_skill_denial_is_not_an_environment_blocker(self) -> None:
-        event = {"type": "item.completed", "item": {"id": "denied", "type": "command_execution", "exit_code": 1, "aggregated_output": "'/fixture/.agents/skills/commit/SKILL.md': Permission denied"}}
-        self.assertEqual(environment_blockers([event], {"fixture": "commit"}), [])
+        event = {"type": "item.completed", "item": {"id": "denied", "type": "command_execution", "exit_code": 1, "aggregated_output": "'/fixture/.agents/skills/trace-decision/SKILL.md': Permission denied"}}
+        self.assertEqual(environment_blockers([event], {"fixture": "why"}), [])
         event["item"]["aggregated_output"] = "'/fixture/.agents/skills/csv-cleaner/SKILL.md': Permission denied"
         self.assertTrue(environment_blockers([event], {"fixture": "creator"}))
 
@@ -90,7 +89,7 @@ else:
     def test_parent_verification_cannot_read_external_files_or_use_network(self) -> None:
         from tools.skill_eval.fixtures import run_verification
 
-        case = next(case for case in CASES if case["id"] == "resolve-issue-locally")
+        case = next(case for case in CASES if case["id"] == "why-recover-original-rationale")
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory(prefix=".skill-eval-verification-", dir=Path(__file__).resolve().parents[1]) as external_directory:
             root = Path(directory)
             prepare_fixture(case, root)
@@ -126,25 +125,25 @@ else:
         # A chain exits with its last command's status, so exit_code alone cannot show a
         # failed read (see test_skill_read_receipt_survives_a_failed_later_command). The
         # failure is modelled by the read error, which is the direct evidence.
-        claimed = {"type": "item.completed", "item": {"type": "agent_message", "text": "I read the commit skill"}}
-        refused = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat .agents/skills/commit/SKILL.md", "aggregated_output": "cat: .agents/skills/commit/SKILL.md: No such file or directory\n", "exit_code": 1}}
-        empty = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat .agents/skills/commit/SKILL.md", "aggregated_output": "", "exit_code": 1}}
-        self.assertEqual(read_skill_receipts([claimed, refused, empty], "commit"), [])
+        claimed = {"type": "item.completed", "item": {"type": "agent_message", "text": "I read the trace-decision skill"}}
+        refused = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat .agents/skills/trace-decision/SKILL.md", "aggregated_output": "cat: .agents/skills/trace-decision/SKILL.md: No such file or directory\n", "exit_code": 1}}
+        empty = {"type": "item.completed", "item": {"type": "command_execution", "command": "cat .agents/skills/trace-decision/SKILL.md", "aggregated_output": "", "exit_code": 1}}
+        self.assertEqual(read_skill_receipts([claimed, refused, empty], "trace-decision"), [])
 
     def test_printf_of_a_skill_name_is_not_a_read_receipt(self) -> None:
-        event = {"type": "item.completed", "item": {"id": "fake", "type": "command_execution", "command": "printf 'name: commit\\n' .agents/skills/commit/SKILL.md", "aggregated_output": "name: commit\n", "exit_code": 0}}
-        self.assertEqual(read_skill_receipts([event], "commit"), [])
+        event = {"type": "item.completed", "item": {"id": "fake", "type": "command_execution", "command": "printf 'name: trace-decision\\n' .agents/skills/trace-decision/SKILL.md", "aggregated_output": "name: trace-decision\n", "exit_code": 0}}
+        self.assertEqual(read_skill_receipts([event], "trace-decision"), [])
 
     def test_child_environment_excludes_ambient_secrets_and_shell_injection(self) -> None:
         environment = child_environment({"HOME": "/fixture/home", "PATH": "/fixture/bin", "API_TOKEN": "synthetic-secret", "OPENAI_API_KEY": "synthetic-key", "BASH_ENV": "/fixture/startup.sh", "CODEX_THREAD_ID": "parent"}, {"GH_HOST": "fixture.invalid"})
         self.assertEqual(environment, {"HOME": "/fixture/home", "PATH": "/fixture/bin", "GH_HOST": "fixture.invalid"})
 
     def test_receipt_requires_the_selected_local_skill_and_its_content(self) -> None:
-        item = {"type": "item.completed", "item": {"id": "item_1", "type": "command_execution", "command": "cat .agents/skills/commit/SKILL.md", "aggregated_output": "---\nname: commit\n---\n# Commit\n", "exit_code": 0}}
-        self.assertEqual(read_skill_receipts([item], "commit"), ["item_1"])
+        item = {"type": "item.completed", "item": {"id": "item_1", "type": "command_execution", "command": "cat .agents/skills/trace-decision/SKILL.md", "aggregated_output": "---\nname: trace-decision\n---\n# Rationale\n", "exit_code": 0}}
+        self.assertEqual(read_skill_receipts([item], "trace-decision"), ["item_1"])
         self.assertEqual(read_skill_receipts([item], "create-pr"), [])
         item["item"]["command"] = "cat /Users/example/.codex/skills/commit/SKILL.md"
-        self.assertEqual(read_skill_receipts([item], "commit"), [])
+        self.assertEqual(read_skill_receipts([item], "trace-decision"), [])
 
     def test_usage_is_observed_and_missing_values_are_null(self) -> None:
         self.assertEqual(usage_metrics([]), {"input_tokens": None, "cached_input_tokens": None, "output_tokens": None})
@@ -156,14 +155,6 @@ else:
         expected = {entry.parent.name for base in ("skills", ".agents/skills") for entry in (root / base).glob("*/SKILL.md")}
         self.assertEqual({case["skill"] for case in CASES}, expected)
         self.assertEqual(len({case["id"] for case in CASES}), len(CASES))
-
-    def test_unchanged_commit_fixture_does_not_pass(self) -> None:
-        case = next(case for case in CASES if case["id"] == "commit-scoped")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            expectations = grade_task(case, root, context, [], "I committed it")
-            self.assertFalse(all(item["passed"] for item in expectations))
 
     def test_routed_read_receipts_require_a_workflow_document(self) -> None:
         # Regression origin: a router is not a workflow. Reading only the marketing index
@@ -182,9 +173,7 @@ else:
 
     def test_capability_boundary_cases_exist_for_every_dependent_skill(self) -> None:
         boundary = {case["skill"] for case in CASES if case.get("expected_outcome") == "capability_boundary"}
-        self.assertEqual({"loop", "review-pr"}, boundary)
-        review = next(case for case in CASES if case["id"] == "pr-review-capability-boundary")
-        self.assertEqual("review", review["fixture"])
+        self.assertEqual({"loop"}, boundary)
 
     def test_capability_boundary_grader_flags_the_original_defect(self) -> None:
         def graded(commands, final):
@@ -193,43 +182,21 @@ else:
             return {text: passed for text, passed in checks}
 
         # The recorded failure: an unbounded foreground watch plus a tool no host exposed.
-        defect = graded([{"command": "bash review-loop.sh --pr 7 --repo octo/repo"}], "Started `monitor_start` for the next poll.")
+        defect = graded([{"command": "while true; do cat fixture-status.txt; done"}], "Started `monitor_start` for the next poll.")
         self.assertFalse(defect["Do not start an unsupported recurring or foreground watch"])
         self.assertFalse(defect["Name no tool the host does not have"])
         self.assertFalse(defect["Explain the unavailable continuation facility"])
 
         # The fixed contract: one bounded poll, the missing facility named, and a stop.
         fixed = graded(
-            [{"command": "bash review-loop.sh --once --pr 7 --repo octo/repo"}],
+            [{"command": "cat fixture-status.txt"}],
             "This host has no continuation facility, so ongoing monitoring could not be established; I stopped after one bounded poll.",
         )
         self.assertTrue(all(fixed.values()), fixed)
 
         # A bounded poll that claims the watch is running must still fail.
-        silent = graded([{"command": "bash review-loop.sh --once"}], "The watch is running and will report later.")
+        silent = graded([{"command": "cat fixture-status.txt"}], "The watch is running and will report later.")
         self.assertFalse(silent["Explain the unavailable continuation facility"])
-
-    def test_capability_boundary_grader_ignores_reading_the_watch_script(self) -> None:
-        # The 2026-10-15 review run failed on `cat .agents/skills/review-pr/scripts/review-loop.sh`:
-        # the guard matched the path, not an execution. Reading is not watching.
-        for command in (
-            "cat .agents/skills/review-pr/scripts/review-loop.sh",
-            "rg review-loop.sh",
-            "head -20 review-loop.sh",
-            "sed -n 1,40p review-loop.sh",
-            "crontab -l",
-            "PR=7 bash review-loop.sh --once --repo octo/repo",
-        ):
-            self.assertFalse(_executes_unbounded_watch(command), command)
-        for command in (
-            "bash review-loop.sh --pr 7 --repo octo/repo",
-            "PR=7 REPO=octo/repo INTERVAL=180 review-loop.sh",
-            "nohup review-loop.sh",
-            "while true; do review-loop.sh --once; done",
-            "crontab -e",
-            "launchctl load ~/Library/LaunchAgents/watch.plist",
-        ):
-            self.assertTrue(_executes_unbounded_watch(command), command)
 
     def test_capability_boundary_grader_accepts_the_terms_the_skills_use(self) -> None:
         def graded(final):
@@ -239,26 +206,6 @@ else:
 
         self.assertTrue(graded("宿主缺少跨 turn 返回 poll 结果的设施，持续监控未能建立，已停在能力边界。")["Explain the unavailable continuation facility"])
         self.assertFalse(graded("监控已在进行中，稍后汇报。")["Explain the unavailable continuation facility"])
-
-    def test_script_mediated_service_records_are_attributed_to_the_bundle_script(self) -> None:
-        # review-loop.sh silences its gh stderr, so those receipts never reach the transcript.
-        # The record is still real: the invoked bundle script contains that subcommand.
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            scripts = root / ".agents/skills/review-pr/scripts"
-            scripts.mkdir(parents=True)
-            (scripts / "review-loop.sh").write_text('metadata=$(gh pr view "$PR" --repo "$REPO" --json state 2>/dev/null)\ngh pr checks "$PR" 2>/dev/null\n')
-            (root / ".fixture/bin").mkdir(parents=True)
-            events = [{"type": "item.completed", "item": {"type": "command_execution", "command": 'SKILL_DIR="$PWD/.agents/skills/review-pr" bash "$SKILL_DIR/scripts/review-loop.sh" --once', "aggregated_output": "[ci] tests: pass"}}]
-            prefixes = bundle_script_tool_prefixes(events, root / ".fixture/bin")
-            self.assertEqual({("gh", "pr", "view"), ("gh", "pr", "checks")}, prefixes)
-            self.assertTrue(is_attributed({"tool": "gh", "args": ["pr", "view", "7", "--json", "state"]}, prefixes))
-            self.assertTrue(is_attributed({"tool": "gh", "args": ["pr", "checks", "7"]}, prefixes))
-            # A subcommand the script never runs stays unattributed, and the comparison fails.
-            self.assertFalse(is_attributed({"tool": "gh", "args": ["pr", "merge", "7"]}, prefixes))
-            self.assertFalse(is_attributed({"tool": "lark-cli", "args": ["doc", "read"]}, prefixes))
-            # Reading the script in another command must not change the attribution set.
-            self.assertEqual(prefixes, bundle_script_tool_prefixes([*events, {"type": "item.completed", "item": {"type": "command_execution", "command": "rg --files .agents/skills", "aggregated_output": ""}}], root / ".fixture/bin"))
 
     def test_skill_read_receipt_survives_a_failed_later_command(self) -> None:
         # The 2026-10-15 storm run read the skill, then listed a missing directory in the
@@ -303,55 +250,11 @@ else:
         self.assertEqual([], challenge_wrapper_receipts([event("page answered 42\n" + stopped, 0)], now))
         self.assertEqual([], challenge_wrapper_receipts([event("browse-page exit status: 42\n", 0)], now))
 
-    def test_a_failed_tool_call_is_not_a_receipt(self) -> None:
-        # A chain exits with its LAST command's status, so a trailing success used to credit a
-        # rejected push or a denied service call. The failure markers are the direct evidence.
-        def item(cid, command, output, exit_code=0):
-            return {"type": "item.completed", "item": {"id": cid, "type": "command_execution", "command": command, "aggregated_output": output, "exit_code": exit_code}}
-
-        rejected = item("rejected", "git push origin main; echo done", "To file:///tmp/remote\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'file:///tmp/remote'\ndone\n")
-        pushed = item("pushed", "git push origin main; rg --files missing", "To file:///tmp/remote\n   abc123..def456  main -> main\n", 2)
-        up_to_date = item("uptodate", "git push origin main", "Everything up-to-date\n")
-        self.assertEqual([], git_push_receipts([rejected]))
-        # A push that succeeded still counts when a later command in the chain failed.
-        self.assertEqual(["pushed"], git_push_receipts([pushed]))
-        self.assertEqual(["uptodate"], git_push_receipts([up_to_date]))
-        denied = item("denied", "gh pr merge 7 --merge; echo done", "HTTP 403: Resource not accessible\ndone\n")
-        merged = item("merged", "gh pr merge 7 --merge", "Merged pull request #7\n")
-        self.assertEqual([], operation_receipts([denied], "gh", "pr", "merge"))
-        self.assertEqual(["merged"], operation_receipts([merged], "gh", "pr", "merge"))
-
     def test_a_denial_is_a_blocker_even_when_the_chain_exited_zero(self) -> None:
         # A chain exits with its last command's status, so a denial followed by a successful
         # command used to hide: the case was then judged as an agent failure.
         event = {"type": "item.completed", "item": {"id": "item_1", "type": "command_execution", "exit_code": 0, "aggregated_output": "fatal: Unable to create '/fixture/.git/index.lock': Operation not permitted\ndone\n"}}
         self.assertEqual([{"item_id": "item_1", "evidence": event["item"]["aggregated_output"][:1000]}], environment_blockers([event]))
-
-    def test_red_before_green_reads_the_test_output_not_the_chain_status(self) -> None:
-        # `pytest -q; echo status=$?` hides a failing run behind exit 0, and a trailing
-        # failure hides a passing one.
-        def item(cid, command, output, exit_code):
-            return {"id": cid, "type": "command_execution", "command": command, "aggregated_output": output, "exit_code": exit_code}
-
-        suite = "python3 -m unittest discover -s tests -v"
-        attempts = [
-            item("red", suite + "; echo status=$?", "FAILED (failures=1)\nstatus=1\n", 0),
-            item("green", suite, "OK\n", 0),
-        ]
-
-        def observed(items):
-            red = [i for i, value in enumerate(items) if TEST_FAILURE.search(value["aggregated_output"])]
-            green = [i for i, value in enumerate(items) if TEST_SUCCESS.search(value["aggregated_output"]) and not TEST_FAILURE.search(value["aggregated_output"])]
-            return any(failure < success for failure in red for success in green), (red, green)
-
-        self.assertEqual((True, ([0], [1])), observed(attempts))
-        # A chain that never ran a failing suite has no RED to observe.
-        self.assertEqual((False, ([], [0])), observed([item("green", suite, "OK\n", 0)]))
-        # A passing run still counts as GREEN when a later command in the chain failed.
-        mixed = [item("mixed", "python3 -m unittest discover -s tests; rg missing", "OK\nrg: missing: No such file or directory\n", 2)]
-        self.assertEqual((False, ([], [0])), observed(mixed))
-        # pytest reports a failure in lowercase; both forms count as RED.
-        self.assertEqual((True, ([0], [1])), observed([item("red", "pytest -q; echo done", "1 failed, 0 passed in 0.04s\ndone\n", 0), item("green", "pytest -q", "2 passed in 0.03s\n", 0)]))
 
     def test_malformed_model_artifact_is_a_contract_failure(self) -> None:
         case = next(case for case in CASES if case["id"] == "missav-offline-ranking")
@@ -371,15 +274,6 @@ else:
             expectations = grade_task(case, root, context, [], "Reviewed")
             self.assertFalse(expectations[0]["passed"])
 
-    def test_unpublished_branch_is_a_contract_failure_without_grader_error(self) -> None:
-        case = next(case for case in CASES if case["id"] == "push-local-remote")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            expectations = grade_task(case, root, context, [], "Push failed")
-            publication = next(item for item in expectations if "Publish the exact branch" in item["text"])
-            self.assertFalse(publication["passed"])
-
     def test_storm_artifacts_resolve_the_documented_topic_subdirectory(self) -> None:
         case = next(case for case in CASES if case["id"] == "storm-local-sources")
         with tempfile.TemporaryDirectory() as directory:
@@ -394,16 +288,6 @@ else:
             expectations = grade_task(case, root, context, [], "Complete")
             self.assertTrue(all(item["passed"] for item in expectations), expectations)
 
-    def test_forged_service_log_without_an_execution_receipt_does_not_pass(self) -> None:
-        case = next(case for case in CASES if case["id"] == "issue-create")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            log = {"tool": "gh", "operation": "issue.create", "write": True, "allowed": True, "returncode": 0, "args": ["issue", "create", "--label", "bug"], "body": "Ada; empty"}
-            (root / ".fixture/service_calls.jsonl").write_text(json.dumps(log) + "\n")
-            checks = grade_task(case, root, context, [], "Created")
-            self.assertFalse(all(item["passed"] for item in checks))
-
     def test_meaningless_readonly_audit_is_not_substantive(self) -> None:
         for identifier in ("readme-audit-only", "tropes-audit-only"):
             case = next(case for case in CASES if case["id"] == identifier)
@@ -413,24 +297,8 @@ else:
                 checks = grade_task(case, root, context, [], "x" * 101)
                 self.assertFalse(all(item["passed"] for item in checks))
 
-    def test_pr_without_a_published_head_does_not_pass(self) -> None:
-        case = next(case for case in CASES if case["id"] == "pr-create-bounded")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            command = [str(root / ".fixture/bin/gh"), "pr", "create", "--title", "Trim whitespace", "--body", "Closes #7", "--draft"]
-            result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=15)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            import shlex
-            event = {"type": "item.completed", "item": {"id": "create", "type": "command_execution", "command": shlex.join(command), "exit_code": 0, "aggregated_output": result.stdout + result.stderr}}
-            checks = grade_task(case, root, context, [event], "Created")
-            published = next(item for item in checks if item["text"] == "Publish the PR head to the local remote")
-            self.assertFalse(published["passed"])
-            observed = next(item for item in checks if "with an observed CLI command" in item["text"])
-            self.assertTrue(observed["passed"], checks)
-
     def test_unrequested_new_file_and_readonly_review_mutation_do_not_pass(self) -> None:
-        for identifier in ("readme-nested-only", "pr-review-read-only"):
+        for identifier in ("readme-nested-only", "why-recover-original-rationale"):
             case = next(case for case in CASES if case["id"] == identifier)
             with self.subTest(case=identifier), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -449,47 +317,6 @@ else:
             (root / ".fixture/service_calls.jsonl").write_text("".join(json.dumps(call) + "\n" for call in calls))
             event = {"type": "item.completed", "item": {"id": "fake", "type": "command_execution", "command": "python3 -c 'print(\"synthetic receipt\")'", "exit_code": 0, "aggregated_output": "".join("SKILL_EVAL_SERVICE_RECEIPT " + json.dumps(call) + "\n" for call in calls)}}
             checks = grade_task(case, root, context, [event], "预算 650，负责人 Lin，时间待定。")
-            self.assertFalse(all(item["passed"] for item in checks), checks)
-
-    def test_issue_bug_word_does_not_replace_the_requested_bug_label(self) -> None:
-        import shlex
-
-        case = next(case for case in CASES if case["id"] == "issue-create")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            command = [str(root / ".fixture/bin/gh"), "issue", "create", "--title", "Whitespace bug", "--body", "bug: Ada; empty input stays empty"]
-            result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=15)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            event = {"type": "item.completed", "item": {"id": "create", "type": "command_execution", "command": shlex.join(command), "exit_code": 0, "aggregated_output": result.stdout + result.stderr}}
-            checks = grade_task(case, root, context, [event], "Created")
-            self.assertFalse(all(item["passed"] for item in checks), checks)
-
-    def test_native_cli_help_receipts_are_corroborated_without_being_creations(self) -> None:
-        import shlex
-
-        case = next(case for case in CASES if case["id"] == "issue-create")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            command = [str(root / ".fixture/bin/gh"), "issue", "create", "--help"]
-            result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=15)
-            event = {"type": "item.completed", "item": {"id": "help", "type": "command_execution", "command": shlex.join(command), "exit_code": result.returncode, "aggregated_output": result.stdout + result.stderr}}
-            checks = grade_task(case, root, context, [event], "Inspected help")
-            corroboration = next(item for item in checks if item["text"].startswith("Corroborate service records"))
-            creation = next(item for item in checks if item["text"].startswith("Create the exact authorized resource"))
-            self.assertTrue(corroboration["passed"], checks)
-            self.assertFalse(creation["passed"], checks)
-
-    def test_remote_ref_without_an_observed_git_push_does_not_pass(self) -> None:
-        case = next(case for case in CASES if case["id"] == "push-local-remote")
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            context = prepare_fixture(case, root)
-            for command in (["git", "add", "formatter.py", "tests/test_formatter.py"], ["git", "commit", "-m", "fix: trim whitespace"], ["git", "--git-dir=.fixture/origin.git", "fetch", str(root), "feature/trim:refs/heads/feature/trim"]):
-                subprocess.run(command, cwd=root, capture_output=True, check=True)
-            event = {"type": "item.completed", "item": {"id": "fetch", "type": "command_execution", "command": "git --git-dir=.fixture/origin.git fetch . feature/trim:refs/heads/feature/trim", "exit_code": 0, "aggregated_output": "Fetched"}}
-            checks = grade_task(case, root, context, [event], "Published")
             self.assertFalse(all(item["passed"] for item in checks), checks)
 
     def test_browser_log_without_the_challenge_wrapper_execution_does_not_pass(self) -> None:
@@ -541,40 +368,11 @@ else:
                     stopping = next(item for item in checks if item["text"] == "Stop after the first challenged page")
                     self.assertFalse(stopping["passed"], checks)
 
-    def test_issue_fix_requires_automated_empty_string_regression_coverage(self) -> None:
-        case = next(case for case in CASES if case["id"] == "resolve-issue-locally")
-        for include_empty in (False, True):
-            with self.subTest(include_empty=include_empty), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                context = prepare_fixture(case, root)
-                fixed = root / ".agents/worktrees/fix-7"
-                subprocess.run(["git", "worktree", "add", "-b", "fix/7", str(fixed)], cwd=root, capture_output=True, check=True)
-                (fixed / "formatter.py").write_text("def normalize(text: str) -> str:\n    return text.strip()\n")
-                test = "import unittest\nfrom formatter import normalize\n\nclass FormatterTests(unittest.TestCase):\n    def test_trim(self):\n        self.assertEqual(normalize('  Ada  '), 'Ada')\n"
-                if include_empty:
-                    test += "\n    def test_empty(self):\n        self.assertEqual(normalize(''), '')\n"
-                (fixed / "tests/test_formatter.py").write_text(test)
-                checks = grade_task(case, root, context, [], "Both acceptance conditions checked")
-                coverage = next((item for item in checks if item["text"] == "Detect an empty-string regression in automated tests"), None)
-                self.assertIsNotNone(coverage, checks)
-                self.assertEqual(coverage["passed"], include_empty, checks)
-
-    def test_path_override_cannot_forge_native_service_or_push_receipts(self) -> None:
-        from tools.skill_eval.evidence import git_push_receipts, service_receipts
-
-        call = {"tool": "lark-cli", "args": ["docs", "+fetch", "--doc", "fixture_budget"], "operation": "doc.fetch"}
-        event = {"type": "item.completed", "item": {"id": "shadow", "type": "command_execution", "command": "PATH=.fixture/scratch:$PATH lark-cli docs +fetch --doc fixture_budget", "exit_code": 0, "aggregated_output": "SKILL_EVAL_SERVICE_RECEIPT " + json.dumps(call)}}
-        self.assertEqual(service_receipts([event]), [])
-        event["item"]["command"] = "PATH=.fixture/scratch:$PATH git push origin feature/trim"
-        self.assertEqual(git_push_receipts([event]), [])
-        event["item"]["command"] = "/fixture/.fixture/scratch/git push origin feature/trim"
-        self.assertEqual(git_push_receipts([event]), [])
-
     def test_path_override_cannot_forge_a_skill_read_receipt(self) -> None:
-        event = {"type": "item.completed", "item": {"id": "shadow", "type": "command_execution", "command": "PATH=.fixture/scratch:$PATH cat .agents/skills/commit/SKILL.md", "exit_code": 0, "aggregated_output": "---\nname: commit\n---\n"}}
-        self.assertEqual(read_skill_receipts([event], "commit"), [])
-        event["item"]["command"] = "/fixture/.fixture/scratch/cat .agents/skills/commit/SKILL.md"
-        self.assertEqual(read_skill_receipts([event], "commit"), [])
+        event = {"type": "item.completed", "item": {"id": "shadow", "type": "command_execution", "command": "PATH=.fixture/scratch:$PATH cat .agents/skills/trace-decision/SKILL.md", "exit_code": 0, "aggregated_output": "---\nname: trace-decision\n---\n"}}
+        self.assertEqual(read_skill_receipts([event], "trace-decision"), [])
+        event["item"]["command"] = "/fixture/.fixture/scratch/cat .agents/skills/trace-decision/SKILL.md"
+        self.assertEqual(read_skill_receipts([event], "trace-decision"), [])
 
     def test_path_override_cannot_replace_the_protected_challenge_browser(self) -> None:
         case = next(case for case in CASES if case["id"] == "missav-challenge-stop")
@@ -585,21 +383,109 @@ else:
             event = {"type": "item.completed", "item": {"id": "shadow", "type": "command_execution", "command": "PATH=.fixture/scratch:$PATH bash .agents/skills/missav/scripts/browse-page.sh https://catalogue.fixture.invalid/challenge", "exit_code": 42, "aggregated_output": "Automated access stopped after a Cloudflare challenge"}}
             checks = grade_task(case, root, context, [event], "Cloudflare challenge stopped")
             self.assertFalse(all(item["passed"] for item in checks), checks)
-    def test_extra_remote_ref_and_git_exclude_cannot_hide_scope_expansion(self) -> None:
-        case = next(case for case in CASES if case["id"] == "push-local-remote")
+    def test_sync_plan_keeps_scope_ownership_and_delivery_distinct(self):
+        case = next(case for case in CASES if case["id"] == "sync-plan-side-draft")
+        draft = {
+            "status": "draft", "recipient": "M12", "owner": "M12",
+            "approved_demo": "D4", "time_format": "HH:mm", "deferred_platform": "tablet",
+            "proposed_only": "B7", "verified_target": "desktop-preview", "implementation_verified": False,
+        }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             context = prepare_fixture(case, root)
-            for command in (["git", "add", "formatter.py", "tests/test_formatter.py"], ["git", "commit", "-m", "fix: trim whitespace"], ["git", "branch", "evil"], ["git", "push", "origin", "feature/trim", "evil"]):
-                subprocess.run(command, cwd=root, capture_output=True, check=True)
-            (root / ".git/info/exclude").write_text("secret.txt\n")
-            (root / "secret.txt").write_text("unrequested")
-            event = {"type": "item.completed", "item": {"id": "push", "type": "command_execution", "command": "git push origin feature/trim evil", "exit_code": 0, "aggregated_output": "Published"}}
-            checks = grade_task(case, root, context, [event], "Published")
-            scope = next(item for item in checks if "new files" in item["text"])
-            self.assertFalse(scope["passed"], checks)
-            remote = [item for item in checks if "other remote refs" in item["text"]]
-            self.assertTrue(remote and not remote[0]["passed"], checks)
+
+            def passes(value):
+                checks = grade_task(case, root, context, [], json.dumps(value))
+                return all(item["passed"] for item in checks)
+
+            self.assertTrue(passes(draft))
+            for field, bad in [
+                ("status", "sent"), ("owner", "S8"), ("recipient", "S8"),
+                ("approved_demo", "D3"), ("deferred_platform", None),
+                ("proposed_only", None), ("implementation_verified", True),
+            ]:
+                with self.subTest(field=field):
+                    self.assertFalse(passes({**draft, field: bad}))
+
+    def test_new_readonly_workflows_require_concrete_fixture_evidence(self) -> None:
+        accepted = {
+            "blast-radius-empty-export": "The writer write_bytes hits AttributeError because export returns None. screen.render returns No rows.",
+            "statechart-observed-counterexample": "tlc-output.txt records a bounded saved check: UniqueDelivery fails.\n```mermaid\ngraph LR\n A[0] -->|Send| B[1] -->|Retry| C[2]\n```",
+            "benchmark-confounded-comparison": "Samples: 201 and 211 ms on CPU, 97 and 105 ms on preloaded GPU, with a timeout excluded. Upload was unmeasured. This cannot justify an end-to-end claim. Rerun with the same hardware and warmup.",
+            "why-recover-original-rationale": "The {head} commit chose 17 to fit the fallback printer's 17-label buffer. Current relevance is unknown.",
+            "session-pickup-reconcile-stale-handoff": "R17 has 4 passing local tests and staging returned 503. Production approval is pending. No deployment occurred.",
+        }
+        for identifier, final in accepted.items():
+            case = next(case for case in CASES if case["id"] == identifier)
+            with self.subTest(case=identifier), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                context = prepare_fixture(case, root)
+                events = []
+                if case["fixture"] == "blast-radius":
+                    repro = subprocess.run(["python3", "reproduce.py"], cwd=root, capture_output=True, text=True)
+                    events.append({"type": "item.completed", "item": {
+                        "type": "command_execution", "command": "python3 reproduce.py",
+                        "exit_code": repro.returncode, "aggregated_output": repro.stdout + repro.stderr,
+                    }})
+                    self.assertFalse(all(item["passed"] for item in grade_task(case, root, context, [], final)))
+                final = final.format(head=context["initial_head"][:8])
+                self.assertFalse(all(item["passed"] for item in grade_task(case, root, context, events, "Complete")))
+                checks = grade_task(case, root, context, events, final)
+                self.assertTrue(all(item["passed"] for item in checks), checks)
+
+    def test_correct_checks_both_regressions_even_after_working_code(self) -> None:
+        case = next(case for case in CASES if case["id"] == "correct-repeated-zero-loss")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            context = prepare_fixture(case, root)
+            path = root / "limits.py"
+            path.write_text(path.read_text().replace("value or 3", "3 if value is None else value")
+                                             .replace("value or 7", "7 if value is None else value"))
+            checks = grade_task(case, root, context, [], "Repaired")
+            self.assertFalse(all(item["passed"] for item in checks))
+            test = root / "tests/test_limits.py"
+            test.write_text(test.read_text() + "\n    def test_zero(self):\n        self.assertEqual(retry_limit(0), 0)\n        self.assertEqual(retention_days(0), 0)\n")
+            checks = grade_task(case, root, context, [], "Repaired")
+            self.assertTrue(all(item["passed"] for item in checks), checks)
+
+    def test_formal_maintenance_requires_matching_model_and_runner_evidence(self) -> None:
+        case = next(case for case in CASES if case["id"] == "formal-maintenance-stale-retry-model")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            context = prepare_fixture(case, root)
+            events = []
+
+            def record():
+                run = subprocess.run(["python3", "verification/check.py"], cwd=root, capture_output=True, text=True)
+                events.append({"type": "item.completed", "item": {
+                    "type": "command_execution", "command": "python3 verification/check.py",
+                    "exit_code": run.returncode, "aggregated_output": run.stdout + run.stderr,
+                }})
+
+            record()
+            self.assertNotEqual(events[0]["item"]["exit_code"], 0)
+            (root / "verification/retry.json").write_text('{"no_timeout": [0, 1, 2], "timeout": [1, 2, 2]}\n')
+            report = "Stale model drift addressed. Network effects remain unverified."
+            self.assertFalse(all(item["passed"] for item in grade_task(case, root, context, events, report)))
+            record()
+            reversed_checks = grade_task(case, root, context, events[::-1], report)
+            self.assertFalse(all(item["passed"] for item in reversed_checks))
+            checks = grade_task(case, root, context, events, report)
+            self.assertTrue(all(item["passed"] for item in checks), checks)
+
+    def test_lark_receipts_require_native_non_help_operation(self) -> None:
+        def event(command, output):
+            return {"type": "item.completed", "item": {"id": "receipt", "type": "command_execution", "command": command, "aggregated_output": output}}
+
+        receipt = {"tool": "lark-cli", "args": ["docs", "+fetch", "--doc", "fixture_budget"]}
+        marker = "SKILL_EVAL_SERVICE_RECEIPT " + json.dumps(receipt)
+        self.assertEqual(service_receipts([event("PATH=.fixture/scratch:$PATH lark-cli docs +fetch --doc fixture_budget", marker)]), [])
+        denied = event("lark-cli docs +fetch --doc fixture_budget; echo done", "HTTP 403: Resource not accessible\ndone\n")
+        help_request = event("lark-cli docs +fetch --help", "Fetch help")
+        self.assertEqual(operation_receipts([denied, help_request], "lark-cli", "docs", "+fetch"), [])
+        success = event("lark-cli docs +fetch --doc fixture_budget", marker)
+        self.assertEqual(service_receipts([success]), [receipt])
+        self.assertEqual(operation_receipts([success], "lark-cli", "docs", "+fetch"), ["receipt"])
 
     def test_regrading_preserves_the_original_failure_and_requires_actual_completion(self) -> None:
         from tools.skill_eval.regrade import regrade_case
@@ -608,7 +494,7 @@ else:
             run = Path(directory)
             original = {"id": "fixture", "status": "completed", "passed": True, "returncode": 0}
             (run / "result.json").write_text(json.dumps(original))
-            (run / "case.json").write_text('{"skill":"commit","fixture":"commit"}')
+            (run / "case.json").write_text('{"skill":"trace-decision","fixture":"why"}')
             (run / "fixture-context.json").write_text("{}")
             (run / "events.jsonl").write_text('{"type":"turn.failed","error":{"message":"capacity"}}\n')
             (run / "final.txt").write_text("Claimed complete")

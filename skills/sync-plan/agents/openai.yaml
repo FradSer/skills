@@ -1,0 +1,6 @@
+interface:
+  display_name: Sync a Plan
+  short_description: Align decisions between a side chat and the main chat
+  default_prompt: "Use $sync-plan to compare the latest plans in the linked side chat and main conversation. Draft any changes here."
+policy:
+  allow_implicit_invocation: false
