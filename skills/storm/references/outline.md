@@ -7,18 +7,18 @@ Arguments consumed by this phase: `--output-dir PATH | --save`, `--force`.
 ## Prerequisites
 
 - Read [engine.md](engine.md).
-- `research/sources.json` MUST exist (phase 1 complete). If absent, stop and direct the user to run the research phase first — do not proceed with a parametric-only outline as the final artifact.
+- Requires valid `research/sources.json`. Apply the engine's stage-gating contract to unmet prerequisites.
 
 ## Completion Contract
 
-Complete iff `outline.md` exists with >=2 sections. If it exists and `--force` is not set, skip and exit early.
+Check `outline.md` against the engine's reuse rules. It needs at least two sections grounded in the current research.
 
 ## Procedure
 
 1. Resolve the output dir per the engine contract.
-2. Read `research/conversations.jsonl` and `research/sources.json`. Concatenate the conversation histories as refinement input.
+2. Read `research/sources.json` and any available `research/conversations.jsonl` as refinement input.
 3. **Draft** — generate `outline-draft.md` from parametric knowledge alone using markdown `## Section` headings. This is the prior structure.
-4. **Refine** — reorganize the draft using the conversation history: merge redundant sections, add sections the research surfaced that the draft missed, drop sections the research did not support. Write the result to `outline.md`.
+4. **Refine** — reorganize the draft using collected evidence. Merge redundant sections, add topics that research surfaced, and drop sections that lack support. Write the result to `outline.md`.
 5. Mark "Introduction", "Conclusion", "Summary" headings as placeholders if present — they are filled during polish, not here.
 6. Verify `outline.md` has >=2 sections. Update `run-config.json`: `phases.outline = "completed"`, section count.
 

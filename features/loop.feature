@@ -12,7 +12,14 @@ Feature: Recurring agent work as a portable skill
     Then the prompt runs once immediately
     And the first scheduled wake occurs after one full interval
 
-  Scenario: Changing a cloud schedule replaces the existing subscription
+  Scenario: Changing a schedule without a verifiable native update
     Given a recurring cloud subscription already exists for the prompt
+    And the host cannot verify an in-place update
     When the user changes its interval or prompt
     Then the old subscription is removed before its replacement is created
+
+  Scenario: A verified outcome ends monitoring
+    Given a cancellable loop is monitoring an observable outcome
+    When a tick verifies that the outcome has been reached
+    Then the active schedule and pending wakes are canceled
+    And the verified outcome is reported

@@ -1,16 +1,6 @@
-# Requirements
+# Pull request readiness
 
-## Repository and Authentication
-
-- Ensure the repository is clean, authenticated, and ready for PR submission.
-- Complete lint, test, build, and security checks before creating the PR.
-- Link related issues and apply accurate labels for traceability.
-
-## Pre-Creation Checklist
-
-- Repository state validated and clean
-- All quality checks passed (lint, test, build)
-- Security scan completed without issues
-- Related issues identified and linked
-- Proper branch naming and commit messages following standards
-- **Branch Target Validation**: auto-closing keywords only fire on the default branch — see `auto-closing-keywords.md`.
+Confirm repository access, the base branch, and the content that will be published.
+Use the repository's relevant checks in [quality-validation.md](quality-validation.md)
+and preserve requested issue links. For issue closure behavior on other base branches,
+see [auto-closing-keywords.md](auto-closing-keywords.md).

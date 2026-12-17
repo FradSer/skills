@@ -1,19 +1,14 @@
 # Quality validation
 
-Before implementation, map the issue's explicit acceptance criteria to tests in the
-existing suite. Include preserved boundary conditions, such as empty input, alongside
-the reported failing behavior. In RED, verify that the bug test fails for the expected
-reason; a preserved-boundary test may already pass. Keep both in the GREEN suite so
-future regressions are detected. Ad hoc commands or manual assertions do not replace
-these automated acceptance tests. Report any criterion that cannot be automated and
-the concrete blocker rather than claiming complete regression coverage.
+Show how each material acceptance criterion and affected boundary was verified.
+For a reproducible defect, observe the expected failure before changing the code
+when feasible, then rerun the same check after repair. Reuse existing tests and add
+regression coverage for observable gaps. Use manual, device, or hosted checks
+when the behavior requires them, and report the evidence each check provides.
 
-Inspect the repository's scripts, lockfiles, and CI before choosing checks. Use `pnpm`
-for Node projects with a pnpm lockfile and `uv run` for Python tools. Run only the
-applicable formatter, lint, typecheck, tests, build, and dependency/security checks;
-the `create-pr` gate reruns the required set before opening the PR. Report missing
-tools or failures explicitly.
+Inspect the repository's scripts, lockfiles, and CI to select relevant formatter,
+lint, type, test, build, and security checks. Use the repository's package manager.
+When opening a PR, apply the repository gate described by create-pr.
 
-Use repository-defined security checks, or a targeted changed-file scan when none is
-defined. Never print secrets or scan all history by default; expand scope only when a
-concrete finding or repository policy requires it.
+Use the repository's security checks or a targeted scan of changed files. Keep
+secrets out of output and expand scope only when evidence or policy calls for it.

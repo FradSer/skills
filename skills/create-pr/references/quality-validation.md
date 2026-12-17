@@ -1,5 +1,3 @@
-# Quality Validation Process
-
 # Quality validation
 
 Use the repository's declared scripts and CI as the source of truth. Prefer `pnpm`

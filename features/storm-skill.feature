@@ -12,7 +12,7 @@ Feature: STORM long-form article generation as a portable skill
     Then skills/storm/SKILL.md is the only user-facing entry point
     And the engine methodology lives under skills/storm/references/
     And the four phase workflows live under skills/storm/references/
-    And skills/storm does not contain a nested plugin or agents directory
+    And skills/storm does not contain a nested plugin
 
   Scenario: The skill does not depend on a specific agent runtime
     Given the original plugin referenced Task subagents and ToolSearch
@@ -27,14 +27,27 @@ Feature: STORM long-form article generation as a portable skill
     When the skill is re-invoked without --force for a completed phase
     Then that phase is skipped and its artifact is loaded instead
     And run-config.json records the phase as skipped
-    When the skill is re-invoked with --force
-    Then every phase runs again regardless of existing artifacts
+    When the skill is re-invoked with --force for a single phase
+    Then only the selected phase runs again with valid prerequisite artifacts
 
-  Scenario: An article is never written without research grounding
+  Scenario: A complete article builds missing prerequisites
     Given the research phase has not produced research/sources.json
-    When an outline or write invocation starts
-    Then it stops and directs the user to run the research phase first
-    And it does not fall back to parametric-only output as a final artifact
+    And authorized sources are available
+    When the user requests a complete article
+    Then the run collects sources, outlines, writes, and verifies the polished article
+    And it uses only sources collected under the requested retrieval scope
+
+  Scenario: An isolated phase preserves the requested scope
+    Given the research phase has not produced research/sources.json
+    When the user requests only the outline phase
+    Then the run identifies the missing input
+    And it leaves research and outline artifacts untouched
+
+  Scenario: Missing evidence blocks the final article
+    Given authorized retrieval produces no usable sources
+    When the user requests a complete article
+    Then the run reports the failed research prerequisite
+    And it does not present parametric claims as a finished article
 
   Scenario: Citations stay verifiable end to end
     Given sources collected during research carry sequential ids

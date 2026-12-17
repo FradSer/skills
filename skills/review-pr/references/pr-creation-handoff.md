@@ -9,15 +9,16 @@ ownership remain consistent. Honor a user's explicit narrower request.
    [quality-validation.md](quality-validation.md); state skipped or unrelated failures.
 2. Preserve issue references and apply [auto-closing-keywords.md](auto-closing-keywords.md)
    only when the PR targets the default branch.
-3. After creation, capture the URL, normalize the bare PR number, and start standalone
-   `review-pr` exactly once. If sibling dispatch is unavailable, execute the bundled
+3. Capture the verified URL and normalize the bare PR number. For the full workflow,
+   start standalone `review-pr` exactly once. For a creation-only or snapshot request,
+   finish at that endpoint. If sibling dispatch is unavailable, execute the bundled
    operational fallback under `create-pr/references/` and `create-pr/scripts/` using
    actual host tools. A description of a handoff does not start it.
 4. Review owns baseline review, bounded polling, validated fixes, and closeout. Resolve
    material scope, correctness, authorization, and repository-policy escalations; record
-   optional items explicitly deferred by the user or policy. Prepare and present the
-   result before requesting any missing explicit user confirmation for merge.
-5. After a confirmed merge, verify it and complete only the authorized cleanup of this
+   optional items deferred by the user or policy. Carry the requested endpoint and
+   applicable authorization into review and finish at the verified outcome.
+5. After a merge, verify it and complete only the authorized cleanup of this
    PR's exact head/worktree. Preserve unrelated branches, checkouts, and changes; a broader
    sweep requires separate explicit authorization.
 
@@ -29,11 +30,10 @@ ownership remain consistent. Honor a user's explicit narrower request.
   report an unavailable dispatch/continuation facility precisely.
 - Do not claim review ownership, active monitoring, passing CI, or a merge from merely
   printing a command or receiving a PR URL.
-- Reuse an explicit authorization already covering the same reviewed merge. A material
-  head/scope change must be reviewed and authorized before merging.
+- Reuse an explicit authorization covering the PR, base, scope, and effect, including
+  authorization conditioned on checks passing. Revalidate the current head before merging.
 - Follow repository branch policy. Preserve local work and use a managed worktree when
   appropriate; cleanup is limited to task-created or explicitly approved targets.
 
-For the merge gate, awaiting-confirmation state, and cleanup procedure, use review-pr's
-closeout reference or the synchronized create-pr fallback. Explicit user confirmation
-is required before merging when no applicable authorization already exists.
+Use review-pr's closeout reference or the synchronized create-pr fallback for the
+merge gate, missing decisions, and cleanup.

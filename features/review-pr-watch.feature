@@ -10,19 +10,26 @@ Feature: Watch PR events without losing them to output filtering
     And it names no tool the host may not have
     And it does not use a manual foreground loop
 
-  Scenario: review-pr reports a host without a continuation facility
-    Given the host exposes no way to return a poll result to a later turn
-    When the workflow enters its persistent monitoring phase
-    Then it reports that ongoing monitoring could not be established
-    And it stops after one bounded poll
-    And it does not invent a monitor tool
+  Scenario: review-pr continues through bounded current-turn checks when supported
+    Given the host cannot wake a later turn but can return bounded poll results now
+    And the user asked to watch until an outcome
+    When the workflow monitors the PR
+    Then it observes and processes each bounded poll through the requested endpoint or deadline
+    And it reports any remaining monitoring limitation
 
-  Scenario: review-pr asks before merging a settled PR
-    Given CI is passing and every review comment has been triaged for an open PR
+  Scenario: review-pr finishes a conditionally authorized merge
+    Given the user asked to merge the PR if checks and review pass
+    And the current head has passing CI and no unresolved material feedback
     When the workflow reaches closeout
-    Then it presents the review summary and asks the user to confirm the merge
-    And its closeout hook and every handoff reference preserve that confirmation gate
-    And it merges only after the user explicitly confirms
+    Then it rechecks the head, base, CI, reviews, and branch protection
+    And it merges with the reviewed head SHA pinned
+    And it verifies the result without a second confirmation or unrequested PR updates
+
+  Scenario: review-pr completes a review without merge authorization
+    Given the user requested a review but did not authorize a merge
+    When the workflow reaches its requested endpoint
+    Then it reports the verified findings and gate status
+    And it leaves the PR and its branch unchanged
 
   Scenario: A settled gate keeps the watch armed
     Given CI is terminal and passing and every comment received so far is triaged
@@ -41,7 +48,7 @@ Feature: Watch PR events without losing them to output filtering
     Given the user declines the merge while the PR stays open
     When the workflow continues the watch
     Then it keeps the wake source armed
-    And it clears state only after the user also declines further watching
+    And it releases the watch when monitoring ends
 
   Scenario: A watch that lost its wake source is reported
     Given a review watch is armed and has not polled for three intervals
@@ -62,13 +69,14 @@ Feature: Watch PR events without losing them to output filtering
     Then only the PR 7 state is removed
 
   Scenario: review-pr cleans a linked worktree and its PR branch after a confirmed merge
-    Given a confirmed PR merge completed from a linked worktree on branch "feature/watch"
+    Given a verified PR merge completed from a linked worktree on branch "feature/watch"
+    And that worktree and branch cleanup and local base sync are in scope
     When post-merge cleanup runs
     Then it removes the linked worktree from the main worktree
     And it fast-forwards the PR base branch explicitly from its origin ref before deleting branches
     And it explicitly deletes local branch "feature/watch" after synchronizing its base branch
     And unrelated branches and worktrees require separate explicit cleanup authorization
-    And it does not report success until cleanup completes
+    And it reports the verified merge and actual cleanup status separately
 
   Scenario: Yield while an explicit merge decision is pending
     Given the closeout summary has been presented and merge confirmation is pending
@@ -80,7 +88,7 @@ Feature: Watch PR events without losing them to output filtering
     Given the user confirms the presented merge while closeout is awaiting confirmation
     When the workflow resumes the approved merge
     Then it rearms the pending-operation reminder before verification and merge
-    And it clears the state only after merge and authorized cleanup complete
+    And it clears the closeout state when the operation is settled
 
   Scenario: Resolve material escalation before merge
     Given a review comment leaves correctness, authorization, or scope unresolved
@@ -88,10 +96,12 @@ Feature: Watch PR events without losing them to output filtering
     Then the agent continues independent work and requests the missing decision
     And it does not mark the merge gate ready until the decision is resolved
 
-  Scenario: every PR handoff preserves the confirmed-merge contract
+  Scenario: every PR handoff preserves the authorized outcome
     Given create-pr, create-issues, and resolve-issues delegate PR review to review-pr
     When CI and comment triage finish
-    Then every handoff reference and resolve-issues workflow instruction requires explicit user confirmation before merging
+    Then each handoff preserves the user's endpoint and conditional merge authorization
+    And new commits trigger fresh verification before an authorized merge
+    And a materially changed scope or target requires a new authorization
 
   Scenario: Creating a PR executes exactly one review-pr handoff
     Given create-pr has successfully created PR "https://github.com/octo/repo/pull/122"

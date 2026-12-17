@@ -119,8 +119,7 @@ class ReviewLoopWatchTests(unittest.TestCase):
         skill = " ".join(REVIEW_PR_SKILL.read_text(encoding="utf-8").split())
         self.assertIn("Discover the host's continuation facility before the first poll", skill)
         self.assertIn("re-arm it after every processed batch", skill)
-        self.assertIn("do not run a foreground `while` loop", skill.lower())
-        self.assertIn("ongoing monitoring could not be established", skill)
+        self.assertIn("bounded current-turn poll", skill)
         for name in ("runbook.md", "review-loop.md"):
             document = " ".join(
                 (REVIEW_PR_SKILL.parent / "references" / name)
@@ -129,20 +128,8 @@ class ReviewLoopWatchTests(unittest.TestCase):
             )
             self.assertIn("__REVIEW_POLL__", document)
             self.assertIn("continuation", document.lower())
-            self.assertIn("ongoing monitoring could not be established", document)
-            self.assertNotIn("monitor_start", document)
-        runbook = " ".join(
-            (REVIEW_PR_SKILL.parent / "references" / "runbook.md")
-            .read_text(encoding="utf-8")
-            .split()
-        )
-        self.assertIn("foreground `while` loop", runbook)
-        reference = " ".join(
-            (REVIEW_PR_SKILL.parent / "references" / "review-loop.md")
-            .read_text(encoding="utf-8")
-            .split()
-        )
-        self.assertIn("manual `while true` loop", reference)
+            self.assertIn("bounded", document.lower())
+            self.assertIn("unbounded shell loops", document)
 
     def test_review_pr_names_no_unverified_host_tool(self) -> None:
         # The watch named `monitor_start`, which no host exposed. The agent therefore
@@ -162,9 +149,9 @@ class ReviewLoopWatchTests(unittest.TestCase):
         # why a reviewer comment that arrived later was never seen.
         skill = " ".join(REVIEW_PR_SKILL.read_text(encoding="utf-8").split())
         self.assertIn("Keep the watch armed while the PR is open", skill)
-        self.assertIn("is NOT a stop signal", skill)
+        self.assertIn("A settled gate does not end an ongoing watch", skill)
         self.assertIn("when the PR merges or closes", skill)
-        self.assertIn("keep the watch armed, and present the result", skill)
+        self.assertIn("requested endpoint is reached", skill)
         references = REVIEW_PR_SKILL.parent / "references"
         loop = " ".join((references / "review-loop.md").read_text(encoding="utf-8").split())
         self.assertIn("Preparing closeout does not stop the watch", loop)
@@ -177,21 +164,17 @@ class ReviewLoopWatchTests(unittest.TestCase):
         self.assertIn("Keep the watch armed", closeout)
         self.assertNotIn("Stop monitoring", closeout)
 
-    def test_review_pr_requires_explicit_confirmation_before_merge(self) -> None:
-        skill = REVIEW_PR_SKILL.read_text(encoding="utf-8")
-        closeout = (REVIEW_PR_SKILL.parent / "references" / "closeout.md").read_text(
-            encoding="utf-8"
+    def test_closeout_pins_merge_to_the_checked_head_and_respects_scope(self) -> None:
+        closeout = " ".join(
+            (REVIEW_PR_SKILL.parent / "references" / "closeout.md")
+            .read_text(encoding="utf-8")
+            .split()
         )
-        handoff = (REVIEW_PR_SKILL.parent / "references" / "pr-creation-handoff.md").read_text(
-            encoding="utf-8"
-        )
-        hook = (REVIEW_PR_SKILL.parent / "scripts" / "closeout-stop.sh").read_text(
-            encoding="utf-8"
-        )
-        for document in (skill, closeout, handoff, hook):
-            self.assertIn("explicit user confirmation", document)
-        self.assertNotIn("auto-merges", skill)
-        self.assertNotIn("Never ask the user whether to merge", hook)
+        self.assertIn('gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"', closeout)
+        self.assertIn("Creation, review, and monitoring alone do not authorize merge", closeout)
+        self.assertIn("If the updated result still fits the original conditional authorization, continue", closeout)
+        self.assertIn("applicable CI check must be terminal and passing for that head", closeout)
+        self.assertIn("required approvals, unresolved review threads, mergeability, and branch protection", closeout)
 
     def test_closeout_cleans_linked_worktree_and_merged_branch(self) -> None:
         closeout = (REVIEW_PR_SKILL.parent / "references" / "closeout.md").read_text(
@@ -205,8 +188,8 @@ class ReviewLoopWatchTests(unittest.TestCase):
         self.assertIn('git merge --ff-only "origin/$BASE_BRANCH"', closeout)
         self.assertNotIn("git branch --merged main", closeout)
         self.assertNotIn("git branch --merged develop", closeout)
-        self.assertIn("separate explicit authorization", closeout)
-        self.assertIn("must complete before reporting success", closeout)
+        self.assertIn("separate explicit authorization", " ".join(closeout.split()))
+        self.assertIn("report what landed and the exact outstanding action", closeout)
 
     def test_waiting_for_merge_confirmation_allows_the_user_turn(self) -> None:
         scripts = REVIEW_PR_SKILL.parent / "scripts"
@@ -230,7 +213,10 @@ class ReviewLoopWatchTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run(["bash", str(scripts / "closeout-stop.sh")], input='{"stop_hook_active":false}', cwd=directory, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("hookSpecificOutput", json.loads(result.stdout))
+            context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("verify the current head and merge gate", context)
+            self.assertIn("Ask only for a missing decision", context)
+            self.assertIn("Publish PR updates only when authorized", context)
             state = json.loads((Path(directory) / ".git/review-pr-closeout.json").read_text())
             self.assertFalse(state["awaiting_confirmation"])
 
@@ -251,29 +237,12 @@ class ReviewLoopWatchTests(unittest.TestCase):
             self.assertIn(str(scripts / "clear-closeout.sh"), context)
             self.assertNotIn("\n", context)
 
-    def test_every_pr_handoff_requires_confirmation_before_merging(self) -> None:
+    def test_pr_handoffs_preserve_conditional_merge_scope(self) -> None:
         for handoff in PR_HANDOFFS:
-            document = handoff.read_text(encoding="utf-8")
-            self.assertIn("explicit user confirmation", document, handoff)
-            self.assertNotIn("no user input is requested", document, handoff)
-            self.assertNotIn("auto-merges", document, handoff)
-
-    def test_resolve_issues_workflow_preserves_confirmation_before_merge(self) -> None:
-        for path in (
-            ROOT / "skills/resolve-issues/SKILL.md",
-            ROOT / "skills/resolve-issues/references/workflow-details.md",
-        ):
-            document = path.read_text(encoding="utf-8")
-            self.assertIn("explicit user confirmation", document, path)
-            self.assertNotIn("auto-merge", document, path)
-            self.assertNotIn("without any user question", document, path)
-
-    def test_phase_four_enters_closeout_before_user_confirmation(self) -> None:
-        skill = REVIEW_PR_SKILL.read_text(encoding="utf-8")
-        self.assertIn("When the gate holds", skill)
-        self.assertIn("[closeout.md](references/closeout.md)", skill)
-        self.assertIn("explicit user confirmation before merging", skill)
-        self.assertNotIn("the pipeline has run to completion.", skill)
+            document = " ".join(handoff.read_text(encoding="utf-8").split())
+            self.assertIn("authorization conditioned on checks passing", document, handoff)
+            self.assertIn("Revalidate the current head before merging", document, handoff)
+            self.assertIn("Honor a user's explicit narrower request", document, handoff)
 
     def test_explicitly_bounded_pr_requests_do_not_require_a_monitoring_handoff(self) -> None:
         for path in (CREATE_PR_SKILL, REVIEW_HANDOFF_REFERENCE):

@@ -11,7 +11,7 @@ Review the text or file the user places in scope for patterns that make prose so
 
 - For an audit or critique, report findings and examples without changing the source.
 - For “rewrite”, “remove”, or an explicitly requested edit, apply only supported changes and preserve factual claims, citations, examples, terminology, code, quoted speech, and the requested language and output format.
-- Do not mechanically replace every flagged word or pattern. Explain material changes when a rewrite could alter emphasis, register, attribution, or meaning. Ask when the user's desired tone is unclear.
+- Edit patterns that weaken this draft in context. Use the draft and audience to infer tone. Ask only if an unresolved choice would materially change the voice or meaning.
 - Do not treat a trope catalogue as a ban list. Code blocks, commands, titles, required terminology, cited quotations, and intentional rhetorical devices are excluded or reviewed separately unless the user asks otherwise.
 
 ## Progressive scan
@@ -38,11 +38,11 @@ bash <skill-dir>/scripts/load-preferences.sh
 
 Read [preferences-schema.md](references/preferences-schema.md) for the four-tier `office.*.json` format and merge semantics. If no preferences exist, use the default category guidance without creating a file. Preference files are local configuration, not evidence about the draft. `skip_categories`, language-specific terms, thresholds, tone, dead-metaphor caps, pattern caps, rhetorical bans, and principles may narrow or extend the review; preserve intentional exceptions such as quoted speech where configured.
 
-If the user asks to save a new preference, show a diff preview with the target file, field, and merged value before writing. Write only after confirmation to the requested global/project and shared/local path. Never silently modify preference files.
+Save preferences only when the user requests a write. Use the requested global/project and shared/local scope. If the intended scope is materially ambiguous, resolve it before writing. Report the target file and resulting change after checking the merged preferences.
 
 ## Revision and verification
 
-For each approved change, prefer a local rewrite that keeps the original fact and attribution. Re-read the revised passage in context, then check that:
+For edits in scope, prefer a local rewrite that keeps the original fact and attribution. Re-read the revised passage in context, then check that:
 
 - facts, numbers, links, citations, names, and speaker attribution are unchanged unless the user requested a content edit;
 - the author's point of view, level of formality, rhythm, and intentional repetition remain appropriate;

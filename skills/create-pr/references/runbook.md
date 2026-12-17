@@ -37,7 +37,7 @@ scripts under `scripts/`.
    events as acknowledged.
 6. Re-arm the next one-shot poll through the same facility after each processed
    batch, until a stop condition holds.
-7. Arm closeout, run the ceremony in `closeout.md`, then clear closeout state.
+7. Follow `closeout.md` when the requested workflow reaches its verification gate.
 
 ## Continuation contract
 
@@ -49,12 +49,12 @@ first facility the host exposes, in this order:
    turn and resumes this session.
 2. A cancellable host monitor that surfaces one terminal result line for a matched
    sentinel.
-3. A bounded `--once` poll that this turn waits for, when (1) and (2) are absent. State in
-   the report that the watch needs another turn.
+3. Bounded `--once` polls in the current turn when the host can wait and return results.
+   Process each result before scheduling the next check. Respect the watch deadline and
+   the user's stop condition.
 
-Never name a tool the host may not have, never use a manual foreground loop, and never
-claim a tool ran. If the host exposes no facility, report that ongoing monitoring could
-not be established and stop after one bounded poll.
+Use actual host capabilities. If only a single poll can be completed, report what it
+observed and that ongoing monitoring could not be established. Avoid unbounded shell loops.
 
 Give a poll child these instructions, and pass `ACK` with the node IDs you triaged:
 
@@ -121,32 +121,17 @@ its returned `events` array before arming the next poll.
 
 ## Stop and closeout
 
-Keep the watch armed while the PR stays open. Stop only when the PR merges or closes, when
-the user stops watching, or when the default 7200-second deadline expires. A terminal
+Keep the watch armed while the PR stays open and ongoing monitoring is in scope. Stop
+at the requested endpoint, when the PR merges or closes, when the user stops watching,
+or when the default 7200-second deadline expires. A terminal
 passing CI and a handled comment queue show a settled gate, not a finished review; an empty
 poll is not a stop signal. Resolve material escalations before you declare the gate ready.
 
 The ~2-hour cap bounds a stuck PR. When the cap expires, surface whether CI is still red or
 comments remain, then stop.
 
-When the gate holds, prepare closeout and keep polling:
-
-```bash
-bash "$ARM" "$PR"
-```
-
-Run the ordered summary-comment and body-rewrite ceremony from `closeout.md`.
-Present its result and request any missing explicit user confirmation. Mark awaiting
-confirmation with `arm-closeout.sh "$PR" --awaiting-confirmation` and yield. Merge
-only after confirmation. New commits or new comments invalidate the approved result:
-triage, fix, and request the missing authorization again. Clear state after merge and
-authorized cleanup, after an unrecoverable merge failure, or when the user declines both
-the merge and further watching:
-
-```bash
-bash "$CLEAR" "$PR"
-```
-
-When confirmation arrives, run `bash "$ARM" "$PR"` before rechecking and merging.
-This clears the awaiting-confirmation flag and restores the reminder until the approved
-operation and authorized cleanup are complete.
+When the gate holds, prepare closeout and keep polling if monitoring remains in scope.
+Use [closeout.md](closeout.md) for the verified outcome, authorization, and resume
+state. Carry the user's endpoint and existing authorization through this fallback.
+Re-evaluate new commits or material feedback before merging. Clear state when the
+requested closeout ends.

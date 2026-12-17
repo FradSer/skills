@@ -7,12 +7,11 @@ Arguments consumed by this phase: `--retrieve-top-k N` (default 3), `--output-di
 ## Prerequisites
 
 - Read [engine.md](engine.md).
-- `research/sources.json` MUST exist (phase 1 complete). If absent, stop and direct the user to run the research phase first.
-- `outline.md` MUST exist (phase 2 complete). If absent, stop and direct the user to run the outline phase first.
+- Requires valid `research/sources.json` and `outline.md`. Apply the engine's stage-gating contract to unmet prerequisites.
 
 ## Completion Contract
 
-Complete iff `article.md` exists and every outline section (except Introduction/Conclusion/Summary placeholders) has body text. If satisfied and `--force` is not set, skip and exit early.
+Check `article.md` against the engine's reuse rules. All current outline sections other than Introduction/Conclusion/Summary placeholders need body text.
 
 ## Procedure
 

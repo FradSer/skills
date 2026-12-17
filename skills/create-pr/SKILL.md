@@ -18,8 +18,13 @@ Draft a title/body from [PR structure](references/pr-structure.md), retain reque
 issue links, and read [auto-closing-keywords.md](references/auto-closing-keywords.md)
 when linking an issue. Warn when the base is not the repository default branch because
 GitHub will not auto-close the issue there. Labels, reviewers, assignees, and projects
-are applied only when requested or required by repository policy. `gh pr create` is the
-single PR-creation write owned by this skill; do not push protected branches.
+are applied only when requested or required by repository policy. Before creating,
+query open PRs for the verified repository, base, head repository, and head branch.
+Reuse a matching PR that satisfies the request, including its draft scope, and verify
+its current head. If a create times out or its result is uncertain, repeat that lookup
+before any retry. A failed lookup leaves the result unverified. Verify the remote
+head matches the intended commit. If publication of that branch is required, ensure
+it is authorized before pushing. Never push directly to protected branches.
 
 Honor the user's explicit scope after creation. For a creation-only request, return
 the verified PR URL and validation results. For a single snapshot, inspect CI and
@@ -35,13 +40,12 @@ parsing the URL:
   ```
 
 - Read [review-pr handoff](references/review-pr-handoff.md).
-- For the full workflow: Start the standalone `review-pr` workflow exactly once with the normalized PR number.
-  Use the host's
-  sibling-skill dispatch when available; otherwise use this skill's bundled references
-  and scripts as the implementation fallback. Arm every fallback poll through the host
-  continuation facility required by [runbook.md](references/runbook.md), never a
-  foreground loop or a fake slash command. Do not report completion until `review-pr` owns
-  the PR.
+- For the full workflow: Start the standalone `review-pr` workflow exactly once
+  with the normalized PR number, the requested endpoint, and applicable authorizations
+  such as merge if checks pass. Use the host's sibling-skill dispatch when available,
+  or use this skill's bundled references and scripts. Follow the host continuation
+  facility and bounded fallback in [runbook.md](references/runbook.md). Verify review
+  ownership and the actual requested outcome before reporting completion.
 
 `create-pr` owns PR creation. `review-pr` owns baseline review, CI and comment monitoring, triage, fixes, closeout, merge, and post-merge cleanup. Do not call `review-pr` twice and do not run a second review loop from this skill.
 

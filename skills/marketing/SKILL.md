@@ -76,14 +76,39 @@ skill in this tree: every workflow is a document beside this file, at
 3. **Read that workflow document** and follow its own reference routing before
    you write, draft, audit, or plan anything.
 4. **Compose workflows for multi-domain work.** Read each one in task order and
-   keep each document's own output contract. Never restate or override a routed
-   workflow's rules from here.
+   keep its output contract. Apply the local execution defaults below when a
+   routed workflow prescribes how to reach that deliverable.
 5. **Resolve references inside a workflow.** A bare `SKILL.md` mention in a
    workflow's text means its own `<domain>/<domain>.md`. A sibling named in prose
    or backticks, for example `cro`, means `cro/cro.md`, and a path such as
    `references/foo.md` belongs to the workflow that names it.
 6. **Name the gap instead of inventing coverage.** If no row covers the request,
    say which part is uncovered rather than answering from this index.
+
+## Local execution defaults
+
+Use available context and evidence to deliver and verify the requested work.
+Ask only when a missing decision materially changes the result or an action
+needs authorization. Keep research, drafts, local edits, outreach, and
+publication within the scope the user granted. Use these defaults in place of
+routine intake questions and intermediate approvals in the mirrored documents.
+
+- **Content refresh.** Use the gap analysis and outline to guide a requested
+  rewrite, then check factual claims, links, voice, and retained URLs or
+  heading anchors. A review-only request ends with the findings. Publish or
+  change live URLs only when authorized.
+- **Customer research.** Select sources and a deliverable from the request and
+  product context. If format is unspecified, default to a synthesis with
+  traceable evidence, confidence, contradictions, and sample limits. Use only
+  the requested source scope. Prepare interview or survey materials when useful.
+  Contact customers, distribute surveys, or incur costs only when authorized.
+- **Marketing plan.** Continue from existing materials and saved sections.
+  Use the intake questions to fill consequential gaps. Carry other unknowns
+  into Open decisions. Save and verify all requested sections without
+  section-by-section approval unless the user requests that mode. Keep the
+  output and progress files compatible with resumption, and record user
+  approval only when given. Preserve finalized plans and honor an explicitly
+  requested revision or publication without asking for the same decision again.
 
 ## Upstream and maintenance
 

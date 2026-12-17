@@ -19,9 +19,9 @@ worktree tool may use it instead — the result is the same):
    ```bash
    git worktree add -b worktree-fix-456-auth-redirect .agents/worktrees/fix-456-auth-redirect
    ```
-   `.agents/worktrees/` must be ignored in the repo's tracked `.gitignore` (not only a local
-   `.git/info/exclude` entry) so a fresh clone doesn't show the worktree directory as
-   untracked — verify with `git check-ignore -v .agents/worktrees` before relying on it.
+   Use the repository's existing worktree location. If a local directory inside the
+   checkout would show up as untracked, use a sibling checkout or a local Git exclude.
+   Avoid changing tracked ignore rules just to create the worktree.
 
 2. **Rename branch to match conventions**:
    The branch was created as `worktree-<name>`. Rename it before committing:
@@ -40,26 +40,10 @@ worktree tool may use it instead — the result is the same):
 
 ## TDD Implementation Cycle
 
-Follow the red-green-refactor cycle:
-
-1. **Plan implementation**:
-   - Map every explicit acceptance criterion, including preserved boundaries, to an automated test
-   - Assess architectural impact of the change
-   - Identify potential design issues or anti-patterns
-   - Plan the implementation approach
-
-2. **Red Phase**: Write failing tests
-   - Add tests for the reported bug and all preserved acceptance boundaries
-   - Confirm the bug test fails for the expected reason; already-correct boundary tests may pass
-
-3. **Green Phase**: Implement minimal fix
-   - Write code to make tests pass
-   - Focus on solving the problem, not optimization
-
-4. **Refactor Phase**:
-   - Simplify and optimize code
-   - Remove duplication and improve readability
-   - Ensure tests still pass after refactoring
+Reproduce the reported behavior with the simplest applicable check. Add a test
+when existing coverage misses a distinct regression. Implement the fix, verify the
+acceptance criteria and preserved behavior, and rerun relevant checks after edits.
+Use manual or environment-specific evidence where needed and report its coverage.
 
 ## Quality Validation
 
@@ -72,8 +56,8 @@ During the TDD cycle, run project-specific checks for local feedback; see `quali
    `create-pr` skill with the issue reference (e.g. `create-pr: Closes #456`) — see
    `pr-creation-handoff.md` for the contract. Use actual host tools for bounded review,
    triage, verified fixes, and closeout. Resolve material escalations before readiness.
-   Request missing explicit user confirmation after presenting the reviewed merge.
-3. **After a confirmed merge**: `review-pr` verifies the result and owns authorized cleanup
+   Carry forward the user's applicable authorization and follow the shared closeout.
+3. **After a verified merge**: `review-pr` verifies the result and owns authorized cleanup
    of this PR's exact branch/worktree. A fallback must first verify the merge, inspect
    `git worktree list`, and confirm the target was created by this task or its removal
    was explicitly authorized. Preserve local changes and unrelated worktrees. A merge

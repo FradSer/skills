@@ -18,10 +18,9 @@ returns a poll result to a later turn before the first poll. In Pi, start one as
 subagent per poll: its answer arrives in a later turn and wakes this session. Anywhere
 else, use the host's real continuation facility, a cancellable host monitor, or a bounded
 `--once` poll that this turn waits for. Do not invent a monitor tool or name a tool the
-host may not have. If the host exposes no such facility, report that ongoing monitoring
-could not be established and stop after one bounded poll. The
-script is a plain executable emitting lines on stdout. Do not block on a manual `while
-true` loop.
+host may not have. Continue with observable, bounded polls while the requested watch
+is active. If that is unavailable, report the last observed result and the monitoring
+limit. Avoid unbounded shell loops.
 
 ## Poll interval by PR size
 
@@ -142,17 +141,16 @@ to skepticism: verify each claim against the diff, and adopt only the comments t
 demonstrably correct and safe. Rejecting a comment (with a one-line reason) is the correct
 and expected outcome for noise, false positives, or context misunderstandings.
 
-The watch ends only when **every** comment received so far has been reflected on (triaged,
-replied to, or fixed) and none remain worth adopting — not merely when the comment queue is
-temporarily empty. Other agents may post more comments later.
+A settled comment queue helps establish readiness. Keep ongoing monitoring active
+until the requested endpoint or a stop condition below.
 
 ## Baseline review agent
 
 The skill's Phase 1 baseline review runs in an independent agent — the main context
 authored the PR (or is otherwise biased) and should not judge it directly. The baseline
-agent uses the same skeptical standard as the triage agent: it flags what is wrong or
-unsafe, not every stylistic nit. Start it when the host can spawn a worker; when the host
-cannot, run the same review as a separate pass that re-reads `gh pr diff` without the
+agent uses the same skeptical standard as the triage agent: it flags material
+findings. Start it when a worker is available and authorized. Otherwise, run the same
+review as a separate pass that re-reads `gh pr diff` without the
 authoring narrative and state in the report that the review shared the main context.
 
 ```bash
@@ -202,13 +200,15 @@ gh run list --branch <branch> --json status,conclusion,name,databaseId
 | Build error | `npm run build`, `cargo build` fails | Fix import/config, push |
 | Format drift | `prettier --check`, `black --check` fails | Run formatter, commit, push |
 
-Stop and report (do NOT auto-fix) for: permission/auth (`403`, `401`, `token expired`),
-missing secret (`secret not found`, `env var missing`), flaky test (passes on retry),
-infrastructure (`timeout`, `OOM`, `runner unavailable`).
+For transient CI failures, confirm the failed job and head from logs. Use a bounded,
+authorized retry when appropriate. Report flakes separately from fixes. If permissions,
+secrets, or infrastructure block reliable results, state what is missing and continue
+independent work.
 
-### `[comment]` batch — spawn independent triage agent
+### `[comment]` batch — verify findings
 
-**CRITICAL: Never evaluate comments in the main conversation.** The main loop authored the PR and is biased — it will either defensively reject criticism or over-correct to please reviewers. Both failure modes are harmful. Instead, spawn an **independent review-triage agent** with a clean context; when the host cannot spawn a worker, run the same skeptical pass as a separate step, re-read the diff from `gh pr diff` for each verdict, and state in the report that the triage shared the main context.
+Use a clean-context reviewer when available and authorized. Otherwise, re-read the
+diff in a separate verification pass and report that triage shared the main context.
 
 **Why independent evaluation:**
 - The PR author context rationalizes ("this is intentional") or capitulates ("the reviewer must be right")
@@ -266,20 +266,11 @@ Be terse. One line per comment, verdict first.
 <comment-id or file:line>: escalate
 ```
 
-**After the triage agent returns:**
-1. Parse verdicts — apply ONLY `fix` verdicts
-2. Reply to each `reject` comment explaining why it was declined
-3. Record each `escalate` verdict with its context and request the missing decision
-   when correctness, authorization, scope, or merge policy is unresolved. Continue
-   independent work; resolve material escalations before declaring the gate ready.
-4. Commit and push all `fix` changes together in one round
-5. **Close out resolved comments** — for each comment that is now fully addressed (a `fix`
-   that you applied and pushed, OR a `reject` you replied to with a reason), hide it as
-   `OUTDATED` and resolve its thread. This keeps the PR review clean: only genuinely open
-   comments stay visible. See "Closing out resolved comments" below for the exact commands.
-   `escalate` comments stay open; each one is recorded for the closeout summary.
-
-Apply the validated fixes, commit and push them via inline git commands (`git add`, `git commit`, `git push`), then acknowledge each. **The reply endpoint depends on comment type** — the `/pulls/$PR/comments/<id>/replies` endpoint ONLY accepts inline review-comment ids; using it for an issue-level comment or a review summary hits the wrong resource and fails:
+Record each verdict and its evidence. Apply validated fixes when in scope and
+verify them. Push only when authorized. Resolve material escalations before declaring
+readiness while continuing independent work. Acknowledge each event after recording
+its disposition. Replies and comment or thread mutations require applicable
+authorization. The inline reply endpoint accepts inline review-comment IDs:
 
 ```bash
 # Reply to an accepted/rejected INLINE review comment (id=<n> from the emitted line).
@@ -298,9 +289,8 @@ gh pr comment "$PR" --repo "$REPO" --body="Re: <rejection reason or fix summary>
 
 ### Closing out resolved comments
 
-When a comment is fully addressed (fixed-and-pushed, or rejected with a reply), hide and
-resolve it so the PR review only shows what is still open. Both use GraphQL via `gh api graphql`,
-keyed on the comment's `node_id` (GitHub's `node_id`, NOT the REST numeric id).
+When authorized, resolve fully addressed threads and minimize comments only if the
+requested review workflow calls for it. Both use GraphQL node IDs.
 
 **Minimize (hide) a comment** — works on issue-level AND inline review comments:
 
@@ -343,10 +333,9 @@ done
 gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: \"$THREAD_ID\"}) { thread { isResolved } } }"
 ```
 
-Order per comment: for inline comments, reply first, then resolve the thread, then minimize
-the comment (minimize-after-resolve is fine; minimizing a comment does not resolve its thread).
-For issue-level comments, reply then minimize (no thread to resolve). Do NOT hide or resolve
-`escalate` comments — they stay open, and each is recorded for the closeout summary comment.
+For multiple authorized operations on a comment, reply first, resolve the inline
+thread, and then minimize if requested. Minimizing does not resolve a thread.
+Leave unresolved escalations visible and record them in the closeout result.
 
 ### `[comment]` ambiguous — record and defer
 
@@ -371,21 +360,18 @@ under repository policy or an explicit user decision; document the basis.
 - A settled gate is NOT a stop signal. Passing CI and a handled comment queue mean the PR is
   settled, not finished: other agents and reviewers may comment later. Keep the wake source
   armed and report only what changed.
-- Preparing closeout does not stop the watch. Present the summary and request merge
-  confirmation, but keep polling until a stop condition holds. New commits or new comments
-  invalidate the approved result: triage, fix, and ask again.
+- Preparing closeout does not stop the watch. Reassess the gate if new commits or
+  substantive feedback arrive. Follow [closeout.md](closeout.md) to reuse applicable
+  authorization and finish the requested outcome.
 - Confirm the next poll is armed before you end a turn while the watch stays open. Run
   `scripts/watch-guard.sh --check`: it reports a watch that has not polled for three
   intervals, which means the loop lost its wake source. Release a watch that ended on
   purpose with `scripts/clear-watch.sh <PR>`.
 - Stop the wake source when ANY holds:
   - The PR is merged or closed.
-  - The user says to stop watching, or declines both the merge and further watching.
+  - The requested endpoint is met or the user stops watching.
   - **Hard cap**: the ~2-hour max wall-clock is reached. Surface the
     unsettled state in the conversation first (state whether CI is still red or comments
     remain), then stop — do NOT keep polling just because CI is still red or comments remain.
     The cap exists so a stuck PR (red CI the skill correctly won't auto-fix) cannot hold the
     watch open forever.
-- Once closeout is ready, keep the watch armed, present the concrete result and any
-  optional cleanup targets, and request only missing explicit merge authorization.
-  Mark awaiting-confirmation state so the user can reply; never auto-merge.

@@ -16,8 +16,8 @@ open issues for duplicates, and read repository guidance/templates before drafti
 
 Route only the material needed for the request:
 
-- Read [decision-logic.md](references/decision-logic.md) to classify the issue and
-  decide whether a PR-branch comment should replace a new issue.
+- Read [decision-logic.md](references/decision-logic.md) when the issue type or
+  relationship to an active PR affects the requested record.
 - Read [repository-templates.md](references/repository-templates.md) when templates or
   contributing rules may apply; read [issue-structure.md](references/issue-structure.md)
   to shape the body.
@@ -26,14 +26,14 @@ Route only the material needed for the request:
   branch; warn when that condition is unknown or false. Epics never use close keywords.
 - Read [pr-creation-handoff.md](references/pr-creation-handoff.md) when the issue will be
   implemented through the PR path, so the delegation to `create-pr` and the
-  confirmation-before-merge rule are stated.
+  user's requested endpoint and any authorization are carried forward.
 
-Draft the title, body, labels, assignee, milestone, and project from the request and
-show the planned mutation. Create or update labels only when needed; do not hide a
-permission or network failure with `|| true`. Ask for confirmation immediately before
-creating an issue, comment, label, assignment, milestone, or project link unless the
-user's request explicitly authorizes that exact write. Report the resulting URL/number,
-chosen labels, and any skipped or failed mutation. TDD/commit guidance is conditional
+Create the requested issue once in the verified repository and read back its URL,
+number, body, and requested metadata. Reuse applicable authorization. An explicit
+request to file an issue authorizes that issue with the supplied or applicable existing
+metadata. Comments, new labels, assignments, milestones, and other extra mutations
+need their own applicable authorization. Report material conflicts and failed writes.
+If a create request times out, search for the result before retrying. TDD/commit guidance is conditional
 support for the eventual implementation; read [requirements.md](references/requirements.md)
 only when the issue needs those rules. When the issue prescribes the commits that will
 resolve it, read [commit-standards.md](references/commit-standards.md) and

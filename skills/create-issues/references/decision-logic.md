@@ -1,11 +1,11 @@
 # Decision Logic
 
-## Branch-Based Decision Tree
+## Choose the requested record
 
-- **On main/develop**: Create issue directly.
-- **On PR branch**: Ask "Must this be fixed before merge?"
-  - **Yes**: Comment in PR with detailed context and reasoning, don't create issue.
-  - **No**: Create new issue for later with clear justification for scope separation.
+File an issue when that is the user's request, including from a PR branch. Use branch
+and issue context to add relevant links. If the user requests PR feedback, use the
+authorized PR comment path. Clarify the destination only when it is materially
+ambiguous and the available context cannot resolve it.
 
 ## Issue Types
 
@@ -17,7 +17,7 @@
 
 1. **Analyze context** from current repository state and existing issues.
 2. **Determine issue type** based on scope and complexity.
-3. **Create proper labels** if they don't exist, after confirmation for that write:
+3. **Use applicable labels** and create missing labels only when authorized:
    ```bash
    gh label create "priority:high" --description "High priority - this sprint" --color "d73a4a"
    gh label create "priority:medium" --description "Medium priority - next sprint" --color "fbca04"

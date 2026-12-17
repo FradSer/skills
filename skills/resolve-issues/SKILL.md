@@ -12,17 +12,17 @@ Use this skill for an explicit request to implement a tracked issue. Start with
 read-only issue, branch, worktree, and repository-guidance checks; confirm the issue's
 acceptance criteria and dependencies before changing files.
 
-Create or reuse an isolated worktree under `.agents/worktrees/` and a branch that
-identifies the issue (`fix/<number>-<slug>`, `feat/<number>-<slug>`, or
-`refactor/<number>-<slug>`). Read [workflow-details.md](references/workflow-details.md)
-for naming/reuse rules; read [repository-templates.md](references/repository-templates.md)
-only when repository templates or contributing rules are present. Implement with a
-real RED → GREEN → REFACTOR loop and run the relevant checks described in
-[quality-validation.md](references/quality-validation.md). Map every explicit
-acceptance criterion to an automated test, including boundary behavior the fix must
-preserve. A manual assertion supplements this coverage; it does not replace a
-regression test. In RED, the bug test must fail for the reported reason while
-already-correct boundary tests may pass. Read
+Preserve unrelated work. Use or create an isolated worktree when requested, when
+the current checkout contains unrelated changes, or when parallel work needs isolation.
+Follow the repository's naming conventions and use an issue-specific branch.
+See [workflow-details.md](references/workflow-details.md) for setup and reuse, and
+[repository-templates.md](references/repository-templates.md)
+only when repository templates or contributing rules are present. Verify the issue's
+acceptance criteria and preserved behavior through the relevant checks in
+[quality-validation.md](references/quality-validation.md). Reproduce a defect with an
+existing check or a regression test when practical, and rerun after the fix.
+Use direct evidence for criteria that require manual, device, or hosted verification.
+Read
 [commit-standards.md](references/commit-standards.md) when making commits, and
 [examples.md](references/examples.md) when a concrete commit message model is needed.
 
@@ -30,8 +30,7 @@ Before any remote push or issue/PR mutation, verify the target branch and remote
 use the authorization already given for that exact action. Push the branch only after
 the local checks pass. Delegate PR creation to `create-pr` exactly as specified in
 [pr-creation-handoff.md](references/pr-creation-handoff.md); never call `gh pr create`
-from this skill. `create-pr`/`review-pr` own the review, confirmation-before-merge,
-and normal post-merge cleanup; every merge still requires explicit user confirmation.
-This skill's cleanup section is a fallback only after
-verifying the PR is actually merged and the worktree still exists; never discard
-uncommitted changes without confirmation.
+from this skill. `create-pr`/`review-pr` own the review, merge, and authorized cleanup. Pass the user's requested endpoint and any existing
+conditional merge authorization through the handoff. Use this skill's cleanup
+fallback only after verifying the merge and the exact worktree. Preserve unrelated
+work and uncommitted changes.

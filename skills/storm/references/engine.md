@@ -13,8 +13,6 @@ Stage 1 (Pre-writing)        Stage 2 (Writing)
     information table)
 ```
 
-**NEVER skip stage 1.** If `research/` is absent, run the research phase first.
-
 **NEVER invent citations.** Every inline `[n]` must map to an entry in `research/sources.json`. If a section has no supporting sources, write it without citations and flag the gap in polish — do not fabricate a reference.
 
 ## Artifact Layout
@@ -36,14 +34,16 @@ All phases read from and write to a single per-topic directory:
 
 ## Stage-Gating Contract
 
-A phase is complete when its primary artifact exists and is non-empty:
+A phase is reusable when its prerequisites are valid, its primary artifact passes these checks, and its inputs have not changed:
 
 - `research` complete iff `research/sources.json` exists with >=1 entry.
 - `outline` complete iff `outline.md` exists with >=2 sections.
 - `write` complete iff `article.md` exists and every outline section (except Introduction/Conclusion/Summary) has body text.
-- `polish` complete iff `article-polished.md` exists.
+- `polish` complete iff `article-polished.md` has article text and its References match the valid citations in the body.
 
-If complete and the user did not pass `--force`, skip the phase, read its artifact, and log what was skipped. Mark skipped/completed/failed per phase in `run-config.json`.
+For a complete run, check phases in dependency order. Reuse valid artifacts, build missing or incomplete prerequisites, and regenerate affected downstream artifacts if their inputs change. A request for a single phase stays within that phase. Check its required inputs and report any missing or invalid ones without running other phases. `--force` reruns only the phases selected by the request and still requires valid inputs.
+
+Re-read each artifact before treating it as complete. Record `skipped`, `completed`, or `failed` per phase in `run-config.json`.
 
 ## Slug Derivation
 
@@ -86,7 +86,7 @@ Ground personas in real structure, not hallucination — mirrors upstream's "scr
 
 1. Search for the topic plus 2-3 closely related concepts.
 2. For top results that look like reference pages (encyclopedia entries, handbooks, surveys), fetch them and extract their table of contents / section headings.
-3. Feed those real headings as inspiration for persona generation: propose N perspectives (default 3) such that each persona asks a different category of question about the topic. Always include one "Basic fact writer" persona.
+3. Use those headings to identify up to N distinct perspectives (default 3), including one that investigates basic facts.
 4. Each record: `{"name": "...", "perspective": "...", "rationale": "..."}`.
 
 ## Simulated Conversation (per persona)
@@ -95,7 +95,7 @@ Each persona drives a multi-turn dialogue between a WikiWriter (asks questions) 
 
 1. Writer poses a question from the persona's angle.
 2. Expert breaks the question into 1-3 search queries, retrieves per the contract above, and answers with inline source attribution.
-3. The conversation ends when the writer says "Thank you so much for your help!" or `max_turns` (default 3) is reached.
+3. End when the perspective's questions are answered, useful evidence is exhausted, or `max_turns` (default 3) is reached.
 4. Collect every `(question, queries, snippets, answer)` tuple into `conversations.jsonl` and every cited source into `sources.json` (deduplicated by URL).
 
 ## Run Config

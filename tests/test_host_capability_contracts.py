@@ -58,11 +58,11 @@ SCANNED_SUFFIXES = frozenset({".md", ".sh", ".py", ".yaml", ".js", ".ts"})
 # once whitespace is normalized.
 HOST_CAPABILITY_DEPENDENCIES = (
     ("skills/review-pr/SKILL.md", ("Discover the host's continuation facility",),
-     ("ongoing monitoring could not be established", "the host exposes no facility")),
+     ("bounded current-turn poll", "report the latest result and the monitoring limit")),
     ("skills/review-pr/references/runbook.md", ("Discover how this host",),
      ("ongoing monitoring could not be established",)),
     ("skills/review-pr/references/review-loop.md", ("Discover how this host",),
-     ("ongoing monitoring could not be established", "shared the main context")),
+     ("observable, bounded polls", "shared the main context")),
     ("skills/create-pr/SKILL.md", (), ("host continuation facility",)),
     ("skills/create-pr/references/review-pr-handoff.md", (), ("host continuation facility",)),
     ("skills/create-pr/references/runbook.md", (), ("ongoing monitoring could not be established",)),

@@ -47,7 +47,7 @@ Read the focused reference before acting:
 | Previews | [references/previews.md](references/previews.md) |
 | Instruments `.trace` recording or analysis | [references/trace-recording.md](references/trace-recording.md) · [trace-analysis.md](references/trace-analysis.md) |
 
-When a task spans both, read both files. Apple documentation and the
+Apple documentation and the
 project's installed SDK are the source of truth whenever an API signature,
 platform availability, or behavior may have changed. Topic references are
 vendored snapshots from [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill)
@@ -60,11 +60,11 @@ policy where the snapshots differ.
 
 1. Identify the platform, deployment target, Swift/Xcode toolchain, and supported OS versions from the project configuration. Treat macOS 26 and iOS 26 as an option for new apps only when the installed SDK and product requirements support them.
 2. Read [references/latest-apis.md](references/latest-apis.md) when the task touches availability, deprecation, migration, or a current API claim; otherwise load only the focused topic reference.
-3. Preserve standard components before customizing. Build with the current SDK and inspect the app on macOS 26 and iOS 26 before adding custom effects.
+3. Preserve standard components before customizing. Inspect the rendered controls on the project’s actual target platforms.
 4. Classify each candidate surface:
    - **functional layer (Chrome / Controls):** controls, navigation, toolbars, transient actions, floating utility controls, and other UI that acts on content. Liquid Glass (`.glassEffect()`, `.buttonStyle(.glass)`) is appropriate here.
    - **content layer (Surfaces / Cards):** reading, browsing, editing, data presentation, feed items, comments, code blocks, diffs, and ordinary cards. **Do not make content cards glass.** Use standard Materials (`.regularMaterial`, `.thinMaterial`) or grouped background colors framed by a system `.separator` border (`.strokeBorder(.separator, lineWidth: 1)`). Glass on content cards degrades text contrast, destroys syntax highlighting, creates muddy tint stacking, and hurts scroll performance.
-5. State the smallest viable plan. Use a custom glass treatment only when a standard component cannot express the required interaction or hierarchy.
+5. Use a custom glass treatment only when a standard component cannot express the required interaction or hierarchy.
 
 ## Implementing Liquid Glass
 
@@ -82,8 +82,6 @@ Use `#available(iOS 26, macOS 26, *)` only when the project supports earlier rel
 
 ## General SwiftUI standards
 
-This is a SwiftUI skill, not a narrow visual-effect skill. Apply these standards to every SwiftUI request, whether it includes custom Liquid Glass or not.
-
 Follow [references/twostraws.md](references/twostraws.md) for modern APIs, view composition, state and concurrency, navigation, accessibility, performance, and code hygiene. In particular:
 
 - Use the project's supported Swift concurrency model and modern SwiftUI APIs. Do not introduce UIKit or AppKit, third-party UI frameworks, or custom infrastructure unless the project or request requires it.
@@ -95,15 +93,9 @@ Follow [references/twostraws.md](references/twostraws.md) for modern APIs, view 
 
 ## Review workflow
 
-Report confirmed issues only. Do not manufacture a checklist of minor preferences.
+Inspect the affected paths for correctness, accessibility, performance and platform fit. Review glass placement and motion when relevant. Verify changed behavior with appropriate builds, tests, previews and real interactions on the requested platforms. Include relevant appearance, Dynamic Type, input and Reduce Motion settings.
 
-1. Read the relevant references and inspect the deployment target, affected views, state model, and navigation hierarchy.
-2. Check hierarchy first: Liquid Glass belongs in the functional layer, standard components remain system-provided, and custom glass has a clear reason.
-3. Check Glass correctness: availability, shape and modifier order, interactivity, grouping in `GlassEffectContainer`, contrast, and motion behavior.
-4. Check modern SwiftUI: APIs, data flow, navigation, accessibility, performance, Swift concurrency, and hygiene.
-5. Verify with the project’s formatter, build, tests, previews, or UI tests. Test macOS and iOS when the feature is cross-platform, including light/dark appearance, larger Dynamic Type, keyboard/pointer use on Mac, and Reduce Motion.
-
-For every finding, give the file and line, the broken rule, why it affects the app, and a minimal before/after fix. Group findings by file and end with the highest-impact fixes first. Skip files with no confirmed issue.
+Lead with confirmed issues by impact. Give the location, user-visible effect and practical fix. State what was tested and which targets remain unverified.
 
 ## Correctness checklist
 

@@ -7,12 +7,11 @@ Arguments consumed by this phase: `--remove-duplicate` (explicit form of the def
 ## Prerequisites
 
 - Read [engine.md](engine.md).
-- `article.md` MUST exist (phase 3 complete). If absent, stop and direct the user to run the write phase first.
-- `research/sources.json` MUST exist. Citation integrity is checked against the collected sources; without them the References section cannot be verified.
+- Requires valid `article.md`, `outline.md`, and `research/sources.json` to verify structure and citation integrity. Apply the engine's stage-gating contract to unmet prerequisites.
 
 ## Completion Contract
 
-Complete iff `article-polished.md` exists. If it exists and `--force` is not set, skip and exit early.
+Check `article-polished.md` against the engine's reuse rules. Verify the article text and citation integrity.
 
 ## Procedure
 

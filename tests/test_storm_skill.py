@@ -67,16 +67,17 @@ class StormPipelineContractTests(unittest.TestCase):
         self.assertIn("skip", text)
         self.assertIn("run-config.json", text)
 
-    def test_write_never_runs_without_research_artifacts(self) -> None:
-        write_text = REFERENCES.joinpath("write.md").read_text(encoding="utf-8")
-        self.assertIn("research/sources.json", write_text)
-        self.assertIn("stop and direct the user", write_text)
-        for name, prerequisite in (("outline", "sources.json"),
-                                   ("write", "outline.md"),
-                                   ("polish", "article.md")):
+    def test_downstream_phases_declare_source_and_artifact_dependencies(self) -> None:
+        sources = "research/sources.json"
+        dependencies = {
+            "outline": {sources},
+            "write": {sources, "outline.md"},
+            "polish": {sources, "outline.md", "article.md"},
+        }
+        for name, expected in dependencies.items():
             text = (REFERENCES / f"{name}.md").read_text(encoding="utf-8")
-            self.assertIn(prerequisite, text)
-            self.assertIn("stop and direct the user", text)
+            prerequisites = text.split("## Prerequisites\n", 1)[1].split("\n## ", 1)[0]
+            self.assertEqual(expected, set(re.findall(r"`([^`]+)`", prerequisites)), name)
 
     def test_citations_resolve_to_research_sources_only(self) -> None:
         engine = REFERENCES.joinpath("engine.md").read_text(encoding="utf-8")

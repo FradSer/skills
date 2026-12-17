@@ -20,16 +20,17 @@ After `gh pr create` succeeds in the full workflow:
    PR=$(gh pr view "$PR_URL" --json number --jq '.number')
    ```
 
-3. Start standalone `review-pr` exactly once with `$ARGUMENTS="$PR"`.
-4. Do not report success or return control before `review-pr` has ownership.
+3. Start standalone `review-pr` exactly once with `$ARGUMENTS="$PR"`, the requested
+   endpoint, and any applicable authorization or explicit exclusions.
+4. Verify the handoff. For a merge request, continue through the outcome and read it back.
 
 Use the host's real continuation or skill-dispatch mechanism. In Pi,
 `/skill:review-pr <number>` is an input command, not a nested callable tool;
 do not print it as if it executes. If the host cannot dispatch a sibling skill,
-use the operational fallback under `references/` and `scripts/`, then
+use the fallback under `references/` and `scripts/`, then
 continue the review-pr procedure there. That fallback MUST arm every
 review-loop poll through the host continuation facility named in
-`references/runbook.md`; it must not run the poll in the foreground. The fallback
+`references/runbook.md` or use its bounded current-turn fallback. The fallback
 contains no nested `review-pr` directory or second `SKILL.md`.
 
 ## Ownership after handoff
@@ -41,7 +42,7 @@ contains no nested `review-pr` directory or second `SKILL.md`.
 - persistent cursor and watch state
 - comment acknowledgement and restart recovery
 - skeptical triage and validated fixes
-- closeout summary, body rewrite, and merge
+- closeout, any authorized publication, and the verified merge outcome when requested
 - post-merge branch and worktree cleanup
 
 `create-pr` must not duplicate those responsibilities or launch another monitor.

@@ -20,7 +20,7 @@ storm <topic> [--max-perspective N] [--max-turns N]
   [--force] [--retriever mcp|web|local]
 ```
 
-Honor a request for one phase (`research`, `outline`, `write`, or `polish`) and operate only on its existing run directory. The phase references define their arguments and prerequisites:
+For a complete article, resolve or resume the run directory and finish the full pipeline, building missing prerequisites as part of the request. If the user selects a single phase (`research`, `outline`, `write`, or `polish`), run only that phase and report any unmet prerequisite. The phase references define their arguments and required inputs:
 
 | Phase | Read | Primary artifact |
 | --- | --- | --- |
@@ -37,8 +37,8 @@ If the runtime offers multiple models, use a cheaper or faster model for persona
 
 ## Invariants
 
-- Every phase must have its prerequisite artifact. A missing research artifact stops outline/write/polish with a direction to run the prerequisite; do not produce a final parametric-only article.
-- Reuse a completed artifact when `--force` is absent, and record `skipped`, `completed`, or `failed` in `run-config.json`. `--force` explicitly permits rerunning the selected pipeline against the same run directory.
+- Reuse verified artifacts that still match their inputs. Apply the [engine's resumption contract](references/engine.md#stage-gating-contract) when inputs change or `--force` is set.
+- If the requested retrieval scope cannot produce usable sources after recoverable failures are addressed, report the failed prerequisite. A final article requires source grounding.
 - Every inline `[n]` must resolve to a collected source id. Never mint ids in outline, write, or polish. A claim without support stays uncited and is visibly flagged for review.
 - The final References section is exactly the sources cited in the body. Preserve source title, URL, description, and retrieval/access date; strip citation markers embedded in retrieved snippets before reusing them as context.
 - Keep topic, slug, output directory, parameters, and timestamps in `run-config.json`. Temporary output must be clearly reported and must not be described as published.
